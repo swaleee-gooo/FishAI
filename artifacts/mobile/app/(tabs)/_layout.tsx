@@ -16,9 +16,9 @@ function NativeTabLayout() {
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Accueil</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="planner">
-        <Icon sf={{ default: "calendar", selected: "calendar.badge.plus" }} />
-        <Label>Planifier</Label>
+      <NativeTabs.Trigger name="carte">
+        <Icon sf={{ default: "map", selected: "map.fill" }} />
+        <Label>Carte</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="coach">
         <Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} />
@@ -73,7 +73,7 @@ function ClassicTabLayout() {
             />
           ) : null,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontFamily: "Inter_500Medium",
           marginBottom: isWeb ? 0 : 2,
         },
@@ -85,21 +85,21 @@ function ClassicTabLayout() {
           title: "Accueil",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="house" tintColor={color} size={24} />
+              <SymbolView name="house" tintColor={color} size={22} />
             ) : (
-              <Feather name="home" size={22} color={color} />
+              <Feather name="home" size={20} color={color} />
             ),
         }}
       />
       <Tabs.Screen
-        name="planner"
+        name="carte"
         options={{
-          title: "Planifier",
+          title: "Carte",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="calendar" tintColor={color} size={24} />
+              <SymbolView name="map" tintColor={color} size={22} />
             ) : (
-              <Feather name="calendar" size={22} color={color} />
+              <Feather name="map" size={20} color={color} />
             ),
         }}
       />
@@ -109,9 +109,9 @@ function ClassicTabLayout() {
           title: "Coach IA",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="bubble.left" tintColor={color} size={24} />
+              <SymbolView name="bubble.left" tintColor={color} size={22} />
             ) : (
-              <Feather name="message-circle" size={22} color={color} />
+              <Feather name="message-circle" size={20} color={color} />
             ),
         }}
       />
@@ -121,9 +121,21 @@ function ClassicTabLayout() {
           title: "Journal",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="book.closed" tintColor={color} size={24} />
+              <SymbolView name="book.closed" tintColor={color} size={22} />
             ) : (
-              <Feather name="book" size={22} color={color} />
+              <Feather name="book" size={20} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="planner"
+        options={{
+          title: "Planifier",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="calendar" tintColor={color} size={22} />
+            ) : (
+              <Feather name="calendar" size={20} color={color} />
             ),
         }}
       />
@@ -133,9 +145,9 @@ function ClassicTabLayout() {
           title: "Profil",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="person.circle" tintColor={color} size={24} />
+              <SymbolView name="person.circle" tintColor={color} size={22} />
             ) : (
-              <Feather name="user" size={22} color={color} />
+              <Feather name="user" size={20} color={color} />
             ),
         }}
       />

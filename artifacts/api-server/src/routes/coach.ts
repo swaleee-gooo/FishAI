@@ -145,4 +145,79 @@ Reponds UNIQUEMENT avec ce JSON valide:
   }
 });
 
+const SCAN_FISH_PROMPT = `Tu es un expert ichtyologue specialise dans les poissons d'eau douce de France.
+Analyse cette photo et identifie le poisson.
+
+Especes prioritaires (carnassiers France): brochet, perche, sandre, truite, black-bass, ombre, breme, carpe, gardon, tanche, chevesne, barbeau.
+
+Reponds UNIQUEMENT avec ce JSON valide:
+{
+  "species": "Nom francais complet du poisson",
+  "speciesId": "brochet|perche|sandre|truite|carpe|black-bass|autre",
+  "estimatedLengthCm": 65,
+  "estimatedWeightKg": 2.8,
+  "confidence": "high|medium|low",
+  "description": "2-3 phrases sur les caracteristiques physiques observees et l'etat du poisson",
+  "legalNote": "Taille minimum legale en France et regle applicable (ex: brochet 50 cm). Null si inconnue."
+}
+
+Si ce n'est pas un poisson, image trop floue ou impossible a identifier:
+{
+  "species": null,
+  "speciesId": null,
+  "estimatedLengthCm": null,
+  "estimatedWeightKg": null,
+  "confidence": "low",
+  "description": null,
+  "legalNote": null
+}`;
+
+router.post("/scan-fish", async (req, res) => {
+  try {
+    const { imageBase64 } = req.body as { imageBase64: string };
+
+    if (!imageBase64) {
+      res.status(400).json({ error: "imageBase64 requis" });
+      return;
+    }
+
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: SCAN_FISH_PROMPT },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${imageBase64}`,
+                detail: "low",
+              },
+            },
+          ],
+        },
+      ],
+      max_tokens: 600,
+      response_format: { type: "json_object" },
+    });
+
+    const content = completion.choices[0]?.message?.content ?? "{}";
+    const parsed = JSON.parse(content);
+    res.json(parsed);
+  } catch (err) {
+    req.log.error({ err }, "Scan fish error");
+    res.status(500).json({
+      species: null,
+      speciesId: null,
+      estimatedLengthCm: null,
+      estimatedWeightKg: null,
+      confidence: "low",
+      description: null,
+      legalNote: null,
+    });
+  }
+});
+
 export default router;
+
