@@ -36,6 +36,10 @@ function RootLayoutNav() {
         name="no-catch-modal"
         options={{ presentation: "modal", headerShown: false }}
       />
+      <Stack.Screen
+        name="fish-scan"
+        options={{ presentation: "fullScreenModal", headerShown: false }}
+      />
     </Stack>
   );
 }
