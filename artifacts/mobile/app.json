@@ -6,17 +6,30 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mobile",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0D1B2A"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "BitePilot utilise votre position pour afficher les conditions de pêche locales.",
+        "NSLocationAlwaysUsageDescription": "BitePilot utilise votre position pour les alertes de meilleur créneau.",
+        "NSCameraUsageDescription": "Prenez une photo de votre capture pour l'ajouter à votre journal.",
+        "NSPhotoLibraryUsageDescription": "Accédez à vos photos pour ajouter une image à votre capture."
+      }
     },
-    "android": {},
+    "android": {
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },

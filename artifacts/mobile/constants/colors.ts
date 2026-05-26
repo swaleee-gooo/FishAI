@@ -1,59 +1,55 @@
-/**
- * Semantic design tokens for the mobile app.
- *
- * These tokens mirror the naming conventions used in web artifacts (index.css)
- * so that multi-artifact projects share a cohesive visual identity.
- *
- * Replace the placeholder values below with values that match the project's
- * brand. If a sibling web artifact exists, read its index.css and convert the
- * HSL values to hex so both artifacts use the same palette.
- *
- * To add dark mode, add a `dark` key with the same token names.
- * The useColors() hook will automatically pick it up.
- */
-
 const colors = {
   light: {
-    // Legacy aliases (kept for backward compatibility)
-    text: "#0a0a0a",
-    tint: "#2f95dc",
-
-    // Core surfaces
-    background: "#ffffff",
-    foreground: "#0a0a0a",
-
-    // Cards / elevated surfaces
-    card: "#f9f9f9",
-    cardForeground: "#0a0a0a",
-
-    // Primary action color (buttons, links, active states)
-    primary: "#2f95dc",
-    primaryForeground: "#ffffff",
-
-    // Secondary / less-emphasis interactive surfaces
-    secondary: "#f0f0f0",
-    secondaryForeground: "#1a1a1a",
-
-    // Muted / subdued elements (dividers, timestamps, placeholders)
-    muted: "#f0f0f0",
-    mutedForeground: "#737373",
-
-    // Accent highlights (badges, selected items, focus rings)
-    accent: "#f0f0f0",
-    accentForeground: "#1a1a1a",
-
-    // Destructive actions (delete, error states)
-    destructive: "#ef4444",
-    destructiveForeground: "#ffffff",
-
-    // Borders and input outlines
-    border: "#e5e5e5",
-    input: "#e5e5e5",
+    text: '#0F172A',
+    tint: '#0E9488',
+    background: '#F0F9FF',
+    foreground: '#0F172A',
+    card: '#FFFFFF',
+    cardForeground: '#0F172A',
+    primary: '#0E9488',
+    primaryForeground: '#FFFFFF',
+    secondary: '#E0F2FE',
+    secondaryForeground: '#0F172A',
+    muted: '#F1F5F9',
+    mutedForeground: '#64748B',
+    accent: '#0284C7',
+    accentForeground: '#FFFFFF',
+    destructive: '#EF4444',
+    destructiveForeground: '#FFFFFF',
+    border: '#E2E8F0',
+    input: '#E2E8F0',
+    scoreHigh: '#22C55E',
+    scoreMedium: '#F59E0B',
+    scoreLow: '#EF4444',
+    scoreRing: '#E2E8F0',
+    surface: '#F8FAFC',
   },
-
-  // Border radius (in px). Sync from the sibling web artifact's --radius
-  // CSS variable. This value applies to cards, buttons, inputs, and modals.
-  radius: 8,
+  dark: {
+    text: '#E2E8F0',
+    tint: '#2DD4BF',
+    background: '#0D1B2A',
+    foreground: '#E2E8F0',
+    card: '#152235',
+    cardForeground: '#E2E8F0',
+    primary: '#2DD4BF',
+    primaryForeground: '#0D1B2A',
+    secondary: '#1E3249',
+    secondaryForeground: '#94A3B8',
+    muted: '#1A2E42',
+    mutedForeground: '#64748B',
+    accent: '#F59E0B',
+    accentForeground: '#0D1B2A',
+    destructive: '#EF4444',
+    destructiveForeground: '#FEF2F2',
+    border: '#1E3249',
+    input: '#1A2E42',
+    scoreHigh: '#22C55E',
+    scoreMedium: '#F59E0B',
+    scoreLow: '#EF4444',
+    scoreRing: '#1E3249',
+    surface: '#0F1F30',
+  },
+  radius: 16,
 };
 
 export default colors;
