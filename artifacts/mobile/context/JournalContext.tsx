@@ -19,6 +19,13 @@ export interface CatchEntry {
   notes: string;
   scoreAtTime: number | null;
   photoUri: string | null;
+  speciesKey?: string | null;
+  scientificName?: string | null;
+  displayName?: string | null;
+  rarityTier?: string | null;
+  scanConfidence?: 'high' | 'medium' | 'low' | null;
+  scanProvider?: string | null;
+  identificationSourceLineage?: string[];
 }
 
 export interface NoCatchEntry {

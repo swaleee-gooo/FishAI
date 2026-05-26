@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
+import { useCollection } from '@/context/CollectionContext';
 import { useJournal } from '@/context/JournalContext';
 import { useProfile } from '@/context/ProfileContext';
 import { useColors } from '@/hooks/useColors';
@@ -126,6 +127,7 @@ export default function CatchModal() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { addCatch, catches } = useJournal();
+  const { recordCapture } = useCollection();
   const { profile, updateProfile } = useProfile();
 
   const [species, setSpecies] = useState(profile.targetSpecies[0] ?? 'brochet');
@@ -138,6 +140,11 @@ export default function CatchModal() {
 
   const [scanLoading, setScanLoading] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+
+  const handleOpenIntegratedScan = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push('/fish-scan');
+  };
 
   const handleScan = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -221,6 +228,21 @@ export default function CatchModal() {
 
   const handleSave = async () => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const savedAt = new Date().toISOString();
+    if (scanResult?.speciesId && scanResult.species) {
+      await recordCapture({
+        speciesKey: `legacy:${scanResult.speciesId}`,
+        scientificName: scanResult.species,
+        displayName: scanResult.species,
+        rarityTier: 'common',
+        lengthCm: length ? parseFloat(length) : null,
+        weightKg: weight ? parseFloat(weight) : null,
+        scanConfidence: scanResult.confidence,
+        photoUri: null,
+        capturedAt: savedAt,
+        sourceLineage: ['legacy:coach-scan'],
+      });
+    }
     await addCatch({
       species,
       lengthCm: length ? parseFloat(length) : null,
@@ -232,6 +254,13 @@ export default function CatchModal() {
       notes,
       scoreAtTime: null,
       photoUri: null,
+      speciesKey: scanResult?.speciesId ? `legacy:${scanResult.speciesId}` : null,
+      scientificName: scanResult?.species ?? null,
+      displayName: scanResult?.species ?? null,
+      rarityTier: scanResult?.species ? 'common' : null,
+      scanConfidence: scanResult?.confidence ?? null,
+      scanProvider: scanResult ? 'legacy-coach-scan' : null,
+      identificationSourceLineage: scanResult ? ['legacy:coach-scan'] : [],
     });
     await updateProfile({ catchCount: catches.length + 1 });
     router.back();
@@ -262,7 +291,7 @@ export default function CatchModal() {
             <View style={styles.scanBtnRow}>
               <TouchableOpacity
                 style={[styles.scanBtn, { backgroundColor: colors.primary + '16', borderColor: scanLoading ? colors.primary : colors.primary + '55' }]}
-                onPress={handleScan}
+                onPress={handleOpenIntegratedScan}
                 disabled={scanLoading}
                 activeOpacity={0.8}
               >
@@ -272,7 +301,7 @@ export default function CatchModal() {
                   <Feather name="camera" size={18} color={colors.primary} />
                 )}
                 <Text style={[styles.scanBtnText, { color: colors.primary }]}>
-                  {scanLoading ? 'Analyse IA en cours...' : 'Scanner avec la camera'}
+                  {scanLoading ? 'Analyse IA en cours...' : 'Ouvrir le scan integre'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity

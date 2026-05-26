@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useCollection } from '@/context/CollectionContext';
 import { useProfile } from '@/context/ProfileContext';
 import { useJournal } from '@/context/JournalContext';
 import { useColors } from '@/hooks/useColors';
@@ -50,6 +51,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { profile, updateProfile, resetProfile } = useProfile();
   const { catches, noCatches } = useJournal();
+  const { capturedCount, rarestEntry } = useCollection();
 
   const [cityInput, setCityInput] = useState(profile.locationName);
   const [geoLoading, setGeoLoading] = useState(false);
@@ -104,7 +106,20 @@ export default function ProfileScreen() {
         <StatCard label="Captures" value={catches.length} icon="check-circle" colors={colors} />
         <StatCard label="Bredouilles" value={noCatches.length} icon="x-circle" colors={colors} />
         <StatCard label="Total sorties" value={catches.length + noCatches.length} icon="calendar" colors={colors} />
+        <StatCard label="Collection" value={capturedCount} icon="award" colors={colors} />
       </View>
+
+      <Section title="Collection" colors={colors}>
+        <View style={[styles.settingRow, { backgroundColor: colors.card }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.settingLabel, { color: colors.foreground }]}>Espece la plus rare</Text>
+            <Text style={[styles.settingDesc, { color: colors.mutedForeground }]}>
+              {rarestEntry ? `${rarestEntry.displayName} | ${rarestEntry.rarityTier}` : 'Aucune espece debloquee'}
+            </Text>
+          </View>
+          <Feather name="award" size={20} color={colors.primary} />
+        </View>
+      </Section>
 
       <Section title="Zone de peche" colors={colors}>
         <View style={styles.cityRow}>

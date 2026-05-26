@@ -11,18 +11,20 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useCollection } from '@/context/CollectionContext';
 import { useJournal, JournalEntry } from '@/context/JournalContext';
 import { useColors } from '@/hooks/useColors';
 import { CatchCard } from '@/components/CatchCard';
 import { EmptyState } from '@/components/EmptyState';
 
-type Tab = 'all' | 'catch' | 'no_catch';
+type Tab = 'all' | 'catch' | 'no_catch' | 'collection';
 
 export default function JournalScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { entries, catches, noCatches, deleteEntry } = useJournal();
+  const { entries: collectionEntries } = useCollection();
   const [activeTab, setActiveTab] = useState<Tab>('all');
 
   const data: JournalEntry[] =
@@ -31,7 +33,7 @@ export default function JournalScreen() {
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : 0;
 
-  const tabLabel = { all: 'Tout', catch: 'Captures', no_catch: 'Bredouilles' };
+  const tabLabel = { all: 'Tout', catch: 'Captures', no_catch: 'Bredouilles', collection: 'Collection' };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -48,7 +50,7 @@ export default function JournalScreen() {
           </View>
         </View>
         <View style={[styles.tabs, { backgroundColor: colors.muted }]}>
-          {(['all', 'catch', 'no_catch'] as Tab[]).map((t) => (
+          {(['all', 'catch', 'no_catch', 'collection'] as Tab[]).map((t) => (
             <TouchableOpacity
               key={t}
               onPress={() => { void Haptics.selectionAsync(); setActiveTab(t); }}
@@ -63,34 +65,67 @@ export default function JournalScreen() {
         </View>
       </View>
 
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={[
-          styles.list,
-          { paddingBottom: bottomPad + 100 },
-          data.length === 0 && { flex: 1 },
-        ]}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <EmptyState
-            icon={activeTab === 'catch' ? 'anchor' : activeTab === 'no_catch' ? 'minus-circle' : 'book'}
-            title="Aucune entree"
-            subtitle="Ajoutez votre premiere sortie depuis l'ecran d'accueil."
-          />
-        }
-        renderItem={({ item }) => (
-          <CatchCard
-            entry={item}
-            onDelete={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              void deleteEntry(item.id);
-            }}
-          />
-        )}
-      />
+      {activeTab === 'collection' ? (
+        <FlatList
+          data={collectionEntries}
+          keyExtractor={(item) => item.speciesKey}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: bottomPad + 100 },
+            collectionEntries.length === 0 && { flex: 1 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <EmptyState
+              icon="award"
+              title="Collection vide"
+              subtitle="Scannez votre premiere prise pour debloquer une espece."
+            />
+          }
+          renderItem={({ item }) => (
+            <View style={[styles.collectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.collectionHeader}>
+                <Text style={[styles.collectionName, { color: colors.foreground }]}>{item.displayName}</Text>
+                <View style={[styles.rarityPill, { backgroundColor: colors.accent + '22' }]}>
+                  <Text style={[styles.rarityText, { color: colors.accent }]}>{item.rarityTier}</Text>
+                </View>
+              </View>
+              <Text style={[styles.collectionMeta, { color: colors.mutedForeground }]}>
+                {item.captureCount} capture(s) | meilleur {item.bestLengthCm ?? '-'} cm | {item.bestWeightKg ?? '-'} kg
+              </Text>
+            </View>
+          )}
+        />
+      ) : (
+        <FlatList
+          data={data}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: bottomPad + 100 },
+            data.length === 0 && { flex: 1 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <EmptyState
+              icon={activeTab === 'catch' ? 'anchor' : activeTab === 'no_catch' ? 'minus-circle' : 'book'}
+              title="Aucune entree"
+              subtitle="Ajoutez votre premiere sortie depuis l'ecran d'accueil."
+            />
+          }
+          renderItem={({ item }) => (
+            <CatchCard
+              entry={item}
+              onDelete={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                void deleteEntry(item.id);
+              }}
+            />
+          )}
+        />
+      )}
 
-      <View style={[styles.fab, { bottom: bottomPad + 90 }]}>
+      {activeTab !== 'collection' ? <View style={[styles.fab, { bottom: bottomPad + 90 }]}>
         <TouchableOpacity
           style={[styles.fabBtn, { backgroundColor: colors.scoreHigh }]}
           onPress={() => router.push('/catch-modal')}
@@ -105,7 +140,7 @@ export default function JournalScreen() {
         >
           <Feather name="minus" size={22} color={colors.foreground} />
         </TouchableOpacity>
-      </View>
+      </View> : null}
     </View>
   );
 }
@@ -122,6 +157,12 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10 },
   tabText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
   list: { padding: 16, gap: 0 },
+  collectionCard: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 10 },
+  collectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  collectionName: { fontSize: 16, fontFamily: 'Inter_700Bold', flex: 1 },
+  collectionMeta: { fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: 6 },
+  rarityPill: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  rarityText: { fontSize: 11, fontFamily: 'Inter_700Bold' },
   fab: {
     position: 'absolute',
     right: 16,
