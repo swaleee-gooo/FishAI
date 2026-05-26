@@ -1,14 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   NativeSyntheticEvent,
   Platform,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import {
   Camera,
@@ -38,7 +35,6 @@ const DEFAULT_ZOOM = 13;
 const MIN_ZOOM = 2.2;
 const MAX_ZOOM = 18;
 const EMPTY_SELECTED_ID = '__none__';
-type BasemapMode = 'topographic' | 'satellite';
 
 interface Viewport {
   width: number;
@@ -56,7 +52,6 @@ interface NativeFishingMapProps {
   spots: FishingSpot[];
   selectedSpot: FishingSpot | null;
   onSelectSpot: (spot: FishingSpot) => void;
-  onLocate: () => void;
   onInteractionStart: () => void;
   onInteractionEnd: () => void;
   onCameraIdle: (snapshot: CameraSnapshot) => void;
@@ -73,32 +68,6 @@ type PressedFishFeature = Feature<Point, FishSpotFeatureProperties & {
   point_count?: number;
   maxScore?: number;
 }>;
-
-const SATELLITE_STYLE: StyleSpecification = {
-  version: 8,
-  glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-  sources: {
-    esriSatellite: {
-      type: 'raster',
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      attribution: 'Esri World Imagery',
-    },
-  },
-  layers: [
-    {
-      id: 'esri-satellite',
-      type: 'raster',
-      source: 'esriSatellite',
-      paint: {
-        'raster-fade-duration': 80,
-        'raster-resampling': 'linear',
-      },
-    },
-  ],
-};
 
 const TOPOGRAPHIC_STYLE: StyleSpecification = {
   version: 8,
@@ -249,7 +218,6 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
   spots,
   selectedSpot,
   onSelectSpot,
-  onLocate,
   onInteractionStart,
   onInteractionEnd,
   onCameraIdle,
@@ -266,7 +234,6 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     center: [anchor.lng, anchor.lat],
     zoom: DEFAULT_ZOOM,
   });
-  const [basemap, setBasemap] = useState<BasemapMode>('topographic');
 
   const spotFeatures = useMemo(() => buildFishSpotFeatureCollection(spots), [spots]);
   const waterZoneFeatures = useMemo(() => buildWaterZoneFeatureCollection(spots), [spots]);
@@ -280,7 +247,6 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     spots.forEach((spot) => byId.set(spot.id, spot));
     return byId;
   }, [spots]);
-  const mapStyle = basemap === 'satellite' ? SATELLITE_STYLE : TOPOGRAPHIC_STYLE;
 
   const clearTimers = useCallback(() => {
     if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
@@ -396,33 +362,11 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     if (feature) selectFeature(feature);
   }, [selectFeature]);
 
-  const animateZoom = useCallback((direction: 1 | -1) => {
-    beginInteraction();
-    const nextZoom = clamp(lastCameraRef.current.zoom + direction, MIN_ZOOM, MAX_ZOOM);
-    const nextState = { ...lastCameraRef.current, zoom: nextZoom };
-    lastCameraRef.current = nextState;
-    cameraRef.current?.zoomTo(nextZoom, { duration: 220, easing: 'ease' });
-    finishAfter(nextState, 260);
-  }, [beginInteraction, finishAfter]);
-
-  const recenter = useCallback(() => {
-    beginInteraction();
-    const nextState = { center: [anchor.lng, anchor.lat] as [number, number], zoom: DEFAULT_ZOOM };
-    lastCameraRef.current = nextState;
-    cameraRef.current?.easeTo({
-      center: nextState.center,
-      zoom: nextState.zoom,
-      duration: 320,
-      easing: 'ease',
-    });
-    finishAfter(nextState, 360);
-  }, [anchor.lat, anchor.lng, beginInteraction, finishAfter]);
-
   return (
     <View style={styles.map}>
       <MapLibreMap
         style={StyleSheet.absoluteFillObject}
-        mapStyle={mapStyle}
+        mapStyle={TOPOGRAPHIC_STYLE}
         preferredFramesPerSecond={60}
         androidView={Platform.OS === 'android' ? 'surface' : undefined}
         dragPan
@@ -523,35 +467,6 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
           <Layer id="angler-dot" type="circle" paint={ANCHOR_CIRCLE_PAINT as any} />
         </GeoJSONSource>
       </MapLibreMap>
-
-      <View style={styles.mapControls}>
-        <TouchableOpacity style={styles.controlButton} onPress={() => animateZoom(1)}>
-          <Feather name="plus" size={18} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={() => animateZoom(-1)}>
-          <Feather name="minus" size={18} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={recenter}>
-          <Feather name="crosshair" size={17} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.controlButton}
-          onPress={() => setBasemap((mode) => (mode === 'satellite' ? 'topographic' : 'satellite'))}
-        >
-          <Feather name="layers" size={17} color="#0B1220" />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.mapActionRow}>
-        <TouchableOpacity style={styles.actionPill} onPress={onLocate}>
-          <Feather name="navigation" size={14} color="#0B1220" />
-          <Text style={styles.actionPillText}>GPS</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.attribution}>
-        {basemap === 'satellite' ? 'Esri imagery' : 'Esri topo'} | OSM + iNaturalist
-      </Text>
     </View>
   );
 });
@@ -560,37 +475,4 @@ export default NativeFishingMap;
 
 const styles = StyleSheet.create({
   map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0B1220', overflow: 'hidden' },
-  mapControls: { position: 'absolute', right: 14, top: 96, gap: 8 },
-  controlButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 19,
-  },
-  mapActionRow: { position: 'absolute', left: 14, top: 96, flexDirection: 'row', gap: 8 },
-  actionPill: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  actionPillText: { color: '#0B1220', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
-  attribution: {
-    position: 'absolute',
-    right: 10,
-    bottom: 8,
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 9,
-    fontFamily: 'Inter_500Medium',
-    backgroundColor: 'rgba(7,12,23,0.45)',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
 });

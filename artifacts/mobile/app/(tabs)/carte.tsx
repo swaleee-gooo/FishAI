@@ -4,7 +4,6 @@ import {
   Animated,
   LayoutChangeEvent,
   PanResponder,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -54,8 +53,6 @@ const PREFETCH_TIMER_LIMIT = 5;
 const PREFETCH_CONCURRENCY = 2;
 const PREFETCH_WARMED_LIMIT = 120;
 
-type Basemap = 'satellite' | 'standard';
-
 interface Viewport {
   width: number;
   height: number;
@@ -102,11 +99,8 @@ function screenPoint(point: LatLng, center: LatLng, zoom: number, viewport: View
   };
 }
 
-function tileUrl(basemap: Basemap, z: number, x: number, y: number): string {
-  if (basemap === 'satellite') {
-    return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
-  }
-  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+function tileUrl(z: number, x: number, y: number): string {
+  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
 }
 
 function wrapTileX(x: number, zoom: number): number {
@@ -332,7 +326,6 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
   spots,
   selectedSpot,
   onSelectSpot,
-  onLocate,
   onInteractionStart,
   onInteractionEnd,
   onCameraIdle,
@@ -341,7 +334,6 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
   spots: FishingSpot[];
   selectedSpot: FishingSpot | null;
   onSelectSpot: (spot: FishingSpot) => void;
-  onLocate: () => void;
   onInteractionStart: () => void;
   onInteractionEnd: () => void;
   onCameraIdle: (snapshot: CameraSnapshot) => void;
@@ -353,7 +345,6 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
         spots={spots}
         selectedSpot={selectedSpot}
         onSelectSpot={onSelectSpot}
-        onLocate={onLocate}
         onInteractionStart={onInteractionStart}
         onInteractionEnd={onInteractionEnd}
         onCameraIdle={onCameraIdle}
@@ -364,7 +355,6 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
   const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
   const [center, setCenter] = useState(anchor);
   const [zoom, setZoom] = useState(13);
-  const [basemap, setBasemap] = useState<Basemap>('satellite');
   const centerRef = useRef(center);
   const zoomRef = useRef(zoom);
   const viewportRef = useRef<Viewport>({ width: 0, height: 0 });
@@ -476,23 +466,6 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
     [beginInteraction, finishInteractionSoon, queueViewportUpdate]
   );
 
-  const updateZoom = useCallback((delta: number) => {
-    beginInteraction();
-    setZoom((z) => {
-      const nextZoom = clamp(z + delta, 10, 17);
-      zoomRef.current = nextZoom;
-      return nextZoom;
-    });
-    finishInteractionSoon();
-  }, [beginInteraction, finishInteractionSoon]);
-
-  const recenter = useCallback(() => {
-    beginInteraction();
-    centerRef.current = anchor;
-    setCenter(anchor);
-    finishInteractionSoon();
-  }, [anchor, beginInteraction, finishInteractionSoon]);
-
   const zoomToCluster = useCallback((nextCenter: LatLng) => {
     beginInteraction();
     const nextZoom = clamp(zoomRef.current + 2, 10, 17);
@@ -546,10 +519,10 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
     <View style={styles.map} onLayout={onLayout} {...panResponder.panHandlers}>
       {tiles.map((tile) => (
         <ExpoImage
-          key={`${basemap}-${tile.key}`}
-          source={{ uri: tileUrl(basemap, zoom, tile.x, tile.y) }}
+          key={tile.key}
+          source={{ uri: tileUrl(zoom, tile.x, tile.y) }}
           cachePolicy="memory-disk"
-          recyclingKey={`${basemap}-${tile.key}`}
+          recyclingKey={tile.key}
           style={[styles.tile, { left: tile.left, top: tile.top }]}
         />
       ))}
@@ -590,31 +563,6 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
         />
       )}
 
-      <View style={styles.mapControls}>
-        <TouchableOpacity style={styles.controlButton} onPress={() => updateZoom(1)}>
-          <Feather name="plus" size={18} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={() => updateZoom(-1)}>
-          <Feather name="minus" size={18} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={recenter}>
-          <Feather name="crosshair" size={17} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={() => setBasemap((m) => (m === 'satellite' ? 'standard' : 'satellite'))}>
-          <Feather name="layers" size={17} color="#0B1220" />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.mapActionRow}>
-        <TouchableOpacity style={styles.actionPill} onPress={onLocate}>
-          <Feather name="navigation" size={14} color="#0B1220" />
-          <Text style={styles.actionPillText}>GPS</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.attribution}>
-        {basemap === 'satellite' ? 'Esri imagery' : 'OpenStreetMap'} | OSM + iNaturalist
-      </Text>
     </View>
   );
 });
@@ -960,7 +908,7 @@ export default function CarteScreen() {
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       await applyDeviceLocation(position, true);
     } catch {
-      if (showErrors) setError('Position GPS indisponible pour le moment.');
+      if (showErrors) setError('Position indisponible pour le moment.');
     } finally {
       setLocating(false);
     }
@@ -1052,7 +1000,6 @@ export default function CarteScreen() {
     [selectedSpot, visibleSpots]
   );
 
-  const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const sheetHeight = selectedSpot ? '55%' : '43%';
   const bestScore = visibleSpots[0]?.score;
   const sheetSpots = useMemo(() => visibleSpots.slice(0, 12), [visibleSpots]);
@@ -1067,18 +1014,10 @@ export default function CarteScreen() {
         spots={mapSpots}
         selectedSpot={selectedSpot}
         onSelectSpot={setSelectedSpot}
-        onLocate={locateUser}
         onInteractionStart={hideMapChrome}
         onInteractionEnd={showMapChrome}
         onCameraIdle={handleCameraIdle}
       />
-
-      <View style={[styles.headerOverlay, { paddingTop: topPad + 10 }]}>
-        <View style={styles.locationPill}>
-          <Feather name="map-pin" size={13} color="#FFFFFF" />
-          <Text numberOfLines={1} style={styles.locationText}>{profile.locationName || 'Autour de moi'}</Text>
-        </View>
-      </View>
 
       <Animated.View
         pointerEvents={mapInteracting ? 'none' : 'auto'}
@@ -1341,29 +1280,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0B1220', overflow: 'hidden' },
   tile: { position: 'absolute', width: TILE_SIZE + 1, height: TILE_SIZE + 1 },
-  headerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  locationPill: {
-    maxWidth: 260,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(7, 12, 23, 0.62)',
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  locationText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'Inter_600SemiBold', flexShrink: 1 },
   filterOverlay: {
     position: 'absolute',
     left: 12,
@@ -1385,39 +1301,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   filterText: { color: '#0B1220', fontSize: 14, fontFamily: 'Inter_700Bold' },
-  mapControls: { position: 'absolute', right: 14, top: 96, gap: 8 },
-  controlButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 19,
-  },
-  mapActionRow: { position: 'absolute', left: 14, top: 96, flexDirection: 'row', gap: 8 },
-  actionPill: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  actionPillText: { color: '#0B1220', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
-  attribution: {
-    position: 'absolute',
-    right: 10,
-    bottom: 8,
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 9,
-    fontFamily: 'Inter_500Medium',
-    backgroundColor: 'rgba(7,12,23,0.45)',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
   userPin: {
     position: 'absolute',
     width: 22,

@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibregl, {
@@ -28,7 +27,6 @@ const MAX_ZOOM = 18;
 const CAMERA_IDLE_DELAY_MS = 220;
 const CHROME_RETURN_DELAY_MS = 900;
 const EMPTY_SELECTED_ID = '__none__';
-type BasemapMode = 'topographic' | 'satellite';
 
 interface Viewport {
   width: number;
@@ -46,7 +44,6 @@ interface NativeFishingMapProps {
   spots: FishingSpot[];
   selectedSpot: FishingSpot | null;
   onSelectSpot: (spot: FishingSpot) => void;
-  onLocate: () => void;
   onInteractionStart: () => void;
   onInteractionEnd: () => void;
   onCameraIdle: (snapshot: CameraSnapshot) => void;
@@ -67,31 +64,6 @@ interface CallbackRefs {
   onInteractionEnd: () => void;
   onCameraIdle: (snapshot: CameraSnapshot) => void;
 }
-
-const SATELLITE_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    esriSatellite: {
-      type: 'raster',
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      attribution: 'Esri World Imagery',
-    },
-  },
-  layers: [
-    {
-      id: 'esri-satellite',
-      type: 'raster',
-      source: 'esriSatellite',
-      paint: {
-        'raster-fade-duration': 80,
-        'raster-resampling': 'linear',
-      },
-    },
-  ],
-};
 
 const TOPOGRAPHIC_STYLE: StyleSpecification = {
   version: 8,
@@ -392,7 +364,6 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
   spots,
   selectedSpot,
   onSelectSpot,
-  onLocate,
   onInteractionStart,
   onInteractionEnd,
   onCameraIdle,
@@ -409,14 +380,12 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
   const anchorFeaturesRef = useRef<AnchorFeatureCollection>({ type: 'FeatureCollection', features: [] });
   const spotsByIdRef = useRef(new Map<string, FishingSpot>());
   const selectedSpotIdRef = useRef(selectedSpot?.id);
-  const lastBasemapRef = useRef<BasemapMode>('topographic');
   const callbacksRef = useRef<CallbackRefs>({
     onSelectSpot,
     onInteractionStart,
     onInteractionEnd,
     onCameraIdle,
   });
-  const [basemap, setBasemap] = useState<BasemapMode>('topographic');
 
   const spotFeatures = useMemo(() => buildFishSpotFeatureCollection(spots), [spots]);
   const waterZoneFeatures = useMemo(() => buildWaterZoneFeatureCollection(spots), [spots]);
@@ -616,72 +585,12 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     });
   }, [anchor.lat, anchor.lng]);
 
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || lastBasemapRef.current === basemap) return;
-    lastBasemapRef.current = basemap;
-    styleLoadedRef.current = false;
-    map.setStyle(basemap === 'satellite' ? SATELLITE_STYLE : TOPOGRAPHIC_STYLE);
-  }, [basemap]);
-
-  const zoomBy = useCallback((delta: number) => {
-    const map = mapRef.current;
-    if (!map) return;
-    beginInteraction();
-    map.easeTo({
-      zoom: clamp(map.getZoom() + delta, MIN_ZOOM, MAX_ZOOM),
-      duration: 180,
-      easing: (t) => t,
-    });
-  }, [beginInteraction]);
-
-  const recenter = useCallback(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    beginInteraction();
-    map.easeTo({
-      center: [anchor.lng, anchor.lat],
-      zoom: DEFAULT_ZOOM,
-      duration: 260,
-      easing: (t) => t,
-    });
-  }, [anchor.lat, anchor.lng, beginInteraction]);
-
   return (
     <View style={styles.map}>
       {React.createElement('div', {
         ref: containerRef,
         style: mapCanvasStyle,
       })}
-
-      <View style={styles.mapControls}>
-        <TouchableOpacity style={styles.controlButton} onPress={() => zoomBy(1)}>
-          <Feather name="plus" size={18} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={() => zoomBy(-1)}>
-          <Feather name="minus" size={18} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.controlButton} onPress={recenter}>
-          <Feather name="crosshair" size={17} color="#0B1220" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.controlButton}
-          onPress={() => setBasemap((mode) => (mode === 'satellite' ? 'topographic' : 'satellite'))}
-        >
-          <Feather name="layers" size={17} color="#0B1220" />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.mapActionRow}>
-        <TouchableOpacity style={styles.actionPill} onPress={onLocate}>
-          <Feather name="navigation" size={14} color="#0B1220" />
-          <Text style={styles.actionPillText}>GPS</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.attribution}>
-        {basemap === 'satellite' ? 'Esri imagery' : 'Esri topo'} | OSM + iNaturalist
-      </Text>
     </View>
   );
 });
@@ -698,37 +607,4 @@ const mapCanvasStyle: React.CSSProperties = {
 
 const styles = StyleSheet.create({
   map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0B1220', overflow: 'hidden' },
-  mapControls: { position: 'absolute', right: 14, top: 96, gap: 8 },
-  controlButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 19,
-  },
-  mapActionRow: { position: 'absolute', left: 14, top: 96, flexDirection: 'row', gap: 8 },
-  actionPill: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  actionPillText: { color: '#0B1220', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
-  attribution: {
-    position: 'absolute',
-    right: 10,
-    bottom: 8,
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 9,
-    fontFamily: 'Inter_500Medium',
-    backgroundColor: 'rgba(7,12,23,0.45)',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
 });
