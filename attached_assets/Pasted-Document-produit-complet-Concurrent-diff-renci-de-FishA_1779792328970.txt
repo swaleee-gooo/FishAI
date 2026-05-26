@@ -1,0 +1,2579 @@
+Document produit complet — Concurrent différencié de FishAI
+
+Nom de travail : BitePilot AI
+Alternative francophone : PêcheRadar AI, FishPlan AI, BiteFlow, TackleMind
+
+Positionnement recommandé :
+
+Le copilote IA qui transforme météo, marées, espèce ciblée, niveau, équipement et historique personnel en plan de pêche concret : quand partir, où commencer, quoi utiliser, pourquoi, et quoi faire si ça ne mord pas.
+
+Mon avis : ne copie pas FishAI feature par feature. Fais un concurrent légalement distinct, avec la même douleur utilisateur mais une meilleure exécution : plus transparent, plus local, plus fiable, plus respectueux de la vie privée, plus utile avant/après la sortie.
+
+La logique startup à suivre est très YC : commencer par un petit groupe d’utilisateurs qui adorent le produit, pas un produit moyen pour tout le monde. Sam Altman insiste sur le fait qu’une startup doit d’abord créer quelque chose que les utilisateurs aiment vraiment, puis seulement ensuite chercher à grossir. La priorité est donc : un produit simple, hyper utile, testé avec de vrais pêcheurs, avant d’ajouter communauté, marketplace, cartes complexes ou partenariats.
+
+1. Résumé stratégique
+
+FishAI existe déjà avec un produit mobile qui promet d’analyser les conditions de pêche par IA et de donner des recommandations personnalisées. Sur l’App Store, l’app se présente comme “Spots, Forecast & Fish Log”, avec questionnaire, suggestions de spots jusqu’à 10 jours, coach IA, journal de captures et classement des prises ; sur Google Play, elle revendique plus de 100 000 téléchargements, une note autour de 4,6 et des achats intégrés.
+
+Mais il y a une opportunité claire : plusieurs avis utilisateurs se plaignent du paywall, de la difficulté à annuler, d’un parcours qui fait répondre au questionnaire avant de révéler que les résultats nécessitent un abonnement, ou d’un onboarding bloqué alors que l’essai a commencé. FishAI est aussi principalement en anglais sur l’App Store, avec des prix d’achats intégrés “Unlimited” allant jusqu’à 79,99 $ selon la fiche App Store.
+
+Donc le concurrent ne doit pas être “FishAI mais pareil”. Il doit être :
+
+Plus clair : score expliqué, pas de prédiction magique opaque.
+Plus local : France/Europe dès le départ, espèces locales, réglementation, vocabulaire local.
+Plus honnête : pas de paywall piège après 10 minutes de questionnaire.
+Plus personnel : apprend des sorties réussies et ratées de l’utilisateur.
+Plus actionnable : donne un plan de sortie, pas seulement un score.
+Plus protecteur : confidentialité des spots par défaut.
+Plus utile aux débutants : recommandations compréhensibles, checklists, alternatives.
+
+Le marché est assez grand pour tester : la France compte environ 1,5 million de pratiquants selon la Fédération Nationale de la Pêche en France, et l’Europe compterait environ 25 millions de pêcheurs de loisir selon une source sectorielle européenne. La pêche est aussi un marché où les gens dépensent en matériel, permis, déplacements, leurres, applications et contenus. Le point clé n’est pas “le marché existe”, mais : peux-tu créer une app qu’un segment précis de pêcheurs ouvre avant chaque sortie ?
+
+2. Décision produit recommandée
+2.1 Niche de départ
+
+Je recommande de commencer par :
+
+Pêche aux carnassiers en France : brochet, perche, sandre.
+
+Pourquoi ce segment :
+
+Les carnassiers sont sensibles aux conditions météo, pression atmosphérique, vent, température, saison, activité alimentaire, clarté de l’eau, structures et horaires. Les pêcheurs utilisent beaucoup de leurres, donc l’app peut recommander où pêcher, quand pêcher, quel leurre, quelle couleur, quelle animation, quelle profondeur. C’est plus actionnable qu’une app généraliste.
+
+Ne commence pas par “toutes les pêches, tous les pays, toutes les espèces”. Les ressources startup que tu m’as données insistent sur le focus : mieux vaut satisfaire profondément un sous-groupe que superficiellement tout le monde. Rob Walling avertit aussi contre l’ajout de verticales trop tôt, car chaque nouveau segment apporte ses propres besoins et complexifie le produit.
+
+2.2 Utilisateur cible initial
+
+Persona principal :
+
+Lucas, 28 ans, pêcheur carnassier amateur/intermédiaire.
+Il pêche le week-end, a quelques cannes et leurres, regarde la météo, hésite entre plusieurs spots, se demande quel leurre utiliser, revient souvent bredouille, et veut une recommandation simple :
+
+“Va plutôt là samedi matin entre 7h et 10h, cible les bordures exposées au vent, commence au spinnerbait blanc/chartreuse, puis passe au shad 10 cm si l’activité est lente.”
+
+Persona secondaire :
+
+Débutant motivé.
+Il veut comprendre quoi faire sans lire 50 forums.
+
+Persona premium futur :
+
+Pêcheur avancé / guide / club.
+Il veut historique, analytics, gestion de spots privés, rapports clients, préparation de sorties.
+
+3. Analyse concurrentielle
+3.1 FishAI
+
+FishAI propose déjà : questionnaire, suggestions personnalisées de spots jusqu’à 10 jours, Fish Coach IA, log de captures, classement, recommandations payantes.
+
+Forces :
+
+Force	Pourquoi c’est fort
+Simplicité de promesse	“L’IA t’aide à attraper plus de poissons” est facile à comprendre.
+Mobile-first	Usage terrain évident.
+Coach IA	Bon angle conversationnel.
+Forecast + spot + log	Le triptyque est cohérent.
+Traction store	Beaucoup d’avis et téléchargements visibles.
+
+Faiblesses exploitables :
+
+Faiblesse	Opportunité pour toi
+Paywall frustrant	Montrer une vraie valeur gratuite avant l’abonnement.
+Prix/perception opaque	Prix clairs, plan annuel raisonnable, essai transparent.
+Manque de transparence IA	Expliquer chaque score : météo, vent, heure, espèce, confiance.
+Anglais / global	Commencer France/Europe avec vocabulaire, espèces et règles locales.
+Peu de confiance scientifique	Afficher “niveau de confiance” et données utilisées.
+Pas assez “plan d’action”	Générer un plan complet : spot, heure, tactique, fallback.
+3.2 Fishbrain
+
+Fishbrain est beaucoup plus gros : il met en avant 20 millions de captures enregistrées, 14 millions de lieux de capture, des cartes de profondeur, des prédictions de spots par IA, des rapports locaux, des règles de pêche et un journal de capture avec reconnaissance d’espèce. Il a aussi des insights IA mensuels basés sur les espèces et données de capture.
+
+Tu ne bats pas Fishbrain frontalement sur la base de données globale. Tu peux le battre sur :
+
+une expérience plus simple ;
+un focus France/Europe ;
+un meilleur onboarding débutant ;
+une meilleure confidentialité des spots ;
+un plan concret de sortie au lieu d’un flux social dense ;
+une IA qui explique vraiment “pourquoi”.
+3.3 Fishing Points
+
+Fishing Points est une app utilitaire très solide : prévisions de marées, lune, météo marine, solunar, cartes, spots, cartes nautiques/offline NOAA, logbook, règles, profondeurs, niveaux d’eau, stations de rivières. Elle a plus de 10 millions de téléchargements et plus de 200 000 avis sur Google Play.
+
+Tu ne bats pas Fishing Points sur la quantité de fonctionnalités utilitaires au départ. Tu le bats sur :
+
+l’IA personnalisée ;
+la simplicité ;
+l’explication pédagogique ;
+les recommandations tactiques ;
+l’expérience “coach” ;
+le marché francophone.
+3.4 BassForecast
+
+BassForecast est verticalisé sur le bass. Il utilise météo en temps réel, comportement du bass, patterns saisonniers, solunar, recommandations de leurres, lieux et stratégies sur 10 jours. C’est un bon modèle stratégique : une espèce, un usage, une prédiction claire.
+
+Leçon : pour gagner, il faut verticaliser au départ. Pas “tous les poissons”. Plutôt :
+
+“Le meilleur coach IA carnassier France.”
+
+3.5 FishAngler
+
+FishAngler combine cartes, spots vérifiés, prévisions, journal de captures, communauté et données automatiques. Il met en avant 45+ attributs de capture et météo/forecast automatiques.
+
+Opportunité : FishAngler est large. Ton produit doit être plus guidé, plus simple, plus “dis-moi quoi faire maintenant”.
+
+3.6 Fishbox
+
+Fishbox propose des spots approuvés par des pêcheurs locaux/biologistes, forecasts, espèces, communauté, nœuds, spots top, cartes. Mais certaines fonctionnalités de top spots sont limitées aux USA, Australie et Canada.
+
+Opportunité : créer une alternative utile en France/Europe.
+
+3.7 Catchr
+
+Catchr est centré sur l’identification IA des poissons, la mesure, le tracking, les leaderboards et la conservation.
+
+Opportunité : intégrer identification + log, mais uniquement après le cœur forecast/plan.
+
+4. Vision produit
+4.1 Promesse utilisateur
+
+“Avant ta sortie, BitePilot te donne le meilleur créneau, les espèces à cibler, les zones à essayer, les leurres/appâts à utiliser, et un plan B si les poissons ne répondent pas.”
+
+4.2 North Star Metric
+
+La métrique principale :
+
+Nombre de sorties planifiées avec retour utilisateur.
+
+Pas seulement inscriptions, pas seulement forecasts générés. La vraie valeur est :
+
+l’utilisateur prépare une sortie ;
+il utilise le plan ;
+il revient indiquer capture ou bredouille ;
+l’app apprend et il revient.
+
+Les ressources YC/Sam Altman rappellent d’éviter les vanity metrics et de regarder la rétention, pas seulement les signups.
+
+4.3 Expérience idéale
+
+L’utilisateur ouvre l’app vendredi soir.
+
+Il voit :
+
+“Samedi matin 07:10–10:20 : très bon créneau carnassier, score 82/100. Vent d’ouest modéré, ciel couvert, pression stable, température douce. Priorité : bordures battues par le vent, herbiers, cassures proches. Commence au spinnerbait chartreuse/blanc, puis shad 10–12 cm coloris naturel si eau claire. Si aucune touche après 30 min, passe sur zones plus profondes avec récupération lente.”
+
+Il peut ensuite cliquer sur :
+
+Voir le plan détaillé
+Sauvegarder la sortie
+Recevoir rappel demain 06:30
+Me proposer un plan B
+Loguer le résultat
+5. Différenciation forte
+5.1 Pas un “score magique”, un “score expliqué”
+
+Chaque forecast doit afficher :
+
+score global ;
+niveau de confiance ;
+facteurs positifs ;
+facteurs négatifs ;
+données manquantes ;
+recommandation tactique ;
+alternative si ça ne marche pas.
+
+Exemple :
+
+Score carnassier : 78/100
+Confiance : Moyenne-haute
+
+Pourquoi :
++ Ciel couvert : favorable aux carnassiers en bordure
++ Vent modéré : active les zones exposées
++ Pression stable depuis 12h : bon signal
+- Eau probablement froide : animation lente recommandée
+- Données de turbidité indisponibles : confiance réduite
+
+Plan :
+1. Commencer sur bordures exposées au vent
+2. Spinnerbait blanc/chartreuse pendant 20 minutes
+3. Passer au shad naturel si aucune activité
+4. Ralentir l’animation proche du fond
+5.2 Focus “plan de sortie”
+
+FishAI et d’autres parlent de spots/forecasts. Toi, tu dois vendre :
+
+“Un plan complet prêt à suivre.”
+
+Les outputs doivent toujours répondre à :
+
+Où commencer ?
+Quand pêcher ?
+Quelle espèce cibler ?
+Quel leurre/appât ?
+Quelle couleur ?
+Quelle profondeur ?
+Quelle animation ?
+Quand changer ?
+Quel plan B ?
+Quels risques ?
+Quelle règle vérifier ?
+5.3 Confidentialité des spots
+
+La peur numéro 1 des pêcheurs : “mon spot va être volé”.
+
+Par défaut :
+
+les spots privés ne sont jamais publics ;
+le partage masque la localisation exacte ;
+les catches partagés affichent seulement département/région ou plan d’eau approximatif ;
+option “spot fantôme” : décalage automatique de coordonnées publiques ;
+option “journal 100% privé”.
+5.4 Local-first
+
+Commence par France / francophone :
+
+espèces : brochet, perche, sandre, truite, carpe plus tard ;
+vocabulaire français ;
+saisonnalité locale ;
+réglementations à vérifier ;
+carte de pêche et rappel de validité ;
+contenu par département/région ;
+météo et données européennes.
+
+La réglementation de la pêche en France est liée à la carte de pêche délivrée via le système officiel, et les cartes 2026 sont valables du 1er janvier au 31 décembre selon la FNPF.
+
+5.5 Paywall clean
+
+Ne reproduis pas la frustration de FishAI. Plusieurs avis se plaignent d’avoir répondu au questionnaire puis découvert le paywall, ou d’avoir des difficultés d’annulation.
+
+Règle produit :
+
+prix affiché avant essai ;
+aperçu gratuit réel ;
+pas de dark pattern ;
+bouton “gérer/annuler abonnement” visible ;
+trial clair ;
+pas de fausse promesse “gratuit” si l’usage principal est payant.
+
+Apple recommande d’organiser les abonnements en groupes et permet aux utilisateurs de gérer leurs abonnements via l’App Store ; ton produit doit rester simple côté abonnement, idéalement un seul groupe.
+
+6. Produit MVP
+6.1 Objectif du MVP
+
+Le MVP doit prouver une seule chose :
+
+Des pêcheurs utilisent l’app avant une sortie, suivent au moins partiellement le plan, puis reviennent donner un retour.
+
+Ne cherche pas encore à prouver que l’IA “attrape plus de poissons” statistiquement. Ce sera trop long. Cherche à prouver :
+
+ils comprennent la recommandation ;
+ils la trouvent crédible ;
+ils l’utilisent ;
+ils reviennent ;
+certains paient.
+
+Les ressources startup recommandent de lancer vite, d’itérer et de tester avec de vrais utilisateurs plutôt que de construire trop longtemps dans le vide.
+
+6.2 MVP en 5 modules
+Module 1 — Onboarding pêcheur
+
+Objectif : comprendre le pêcheur sans le fatiguer.
+
+Questions :
+
+Pays/région/département.
+Type de pêche : carnassier, carpe, truite, mer, coup.
+Espèces ciblées.
+Niveau : débutant, intermédiaire, avancé.
+Mode : bord, bateau, float tube, kayak.
+Matériel disponible : canne light, medium, heavy, leurres souples, spinnerbait, crankbait, jerkbait, vif, appâts.
+Distance max autour de lui.
+Préférence : quantité, gros poisson, découverte, sortie courte.
+Fréquence de pêche.
+Souhaite recevoir des rappels ?
+Souhaite garder ses spots privés ?
+Autorisation localisation : oui/non, avec alternative manuelle.
+
+Important : localisation optionnelle. L’utilisateur peut entrer une ville ou un plan d’eau manuellement.
+
+Module 2 — Forecast / Bite Score
+
+Écran principal :
+
+score aujourd’hui ;
+meilleur créneau ;
+espèce recommandée ;
+tactique recommandée ;
+météo synthétique ;
+niveau de confiance ;
+bouton “Créer mon plan”.
+
+Exemple :
+
+Aujourd’hui autour de Lyon
+Carnassier : 74/100
+Meilleur créneau : 18:20–20:45
+Cible : perche / sandre
+Tactique : petit shad naturel, animation lente près du fond
+Confiance : moyenne
+Module 3 — Trip Planner
+
+L’utilisateur choisit :
+
+date ;
+durée ;
+rayon ;
+espèce ;
+niveau ;
+mode de pêche ;
+spots sauvegardés ou “propose-moi”.
+
+Sortie :
+
+3 plans classés ;
+créneau recommandé ;
+spot ou type de zone ;
+tactique ;
+checklist ;
+plan B ;
+risques météo/règles ;
+bouton sauvegarder.
+Module 4 — AI Coach
+
+Chat spécialisé, pas ChatGPT générique.
+
+Exemples de questions :
+
+“Quel leurre utiliser demain matin ?”
+“Il y a du vent, je fais quoi ?”
+“Je pêche le brochet en étang trouble, quelle couleur ?”
+“J’ai rien pris après 1h, je change quoi ?”
+“Explique-moi pourquoi le score est moyen.”
+
+Le coach doit utiliser les données du profil, météo, espèce, date, spot et historique.
+
+Module 5 — Catch / No-Catch Log
+
+Ne logue pas seulement les captures. Logue aussi les bredouilles.
+
+Champs capture :
+
+photo ;
+espèce ;
+taille ;
+poids ;
+leurre/appât ;
+couleur ;
+profondeur ;
+technique ;
+heure ;
+lieu privé ;
+météo auto ;
+score prévu ;
+ressenti utilisateur ;
+commentaire.
+
+Champs bredouille :
+
+durée ;
+zones essayées ;
+leurres essayés ;
+météo ;
+activité observée ;
+pourquoi selon l’utilisateur ;
+bouton “analyse ma sortie”.
+
+C’est essentiel : si tu logs seulement les captures, ton modèle apprend mal. Les bredouilles sont très utiles pour personnaliser.
+
+7. Roadmap produit
+7.1 P0 — MVP obligatoire
+Feature	Description	Pourquoi
+Auth	Email, Google, Apple	Standard mobile
+Onboarding pêcheur	Profil, espèces, niveau, matériel	Personnalisation
+Localisation ou ville manuelle	Permission GPS optionnelle	Privacy + utilité
+Bite Score journalier	Score par espèce/date	Cœur produit
+Meilleurs créneaux	Fenêtres horaires recommandées	Décision immédiate
+Trip Planner	Génère plan de sortie	Différenciation
+AI Coach contextuel	Chat avec données utilisateur	Valeur IA
+Catch Log	Journal de captures	Rétention
+No-Catch Log	Journal des sorties ratées	Apprentissage
+Historique sorties	Liste des plans et résultats	Boucle produit
+Paywall transparent	Free + Pro	Monétisation
+Admin dashboard simple	Voir users, feedback, logs	Apprentissage founder
+Analytics produit	Activation/rétention/conversion	Pilotage
+Privacy settings	Spots privés par défaut	Confiance
+7.2 P1 — Version 1 forte
+Feature	Description	Pourquoi
+Carte simple	Spots privés + zones suggérées	Utilité terrain
+Spots sauvegardés	Notes privées	Switching cost
+Notifications	Rappel meilleur créneau	Rétention
+Recommandations leurres	Type, taille, couleur, animation	Actionnable
+Analyse post-sortie	“Pourquoi ça a marché/raté”	Apprentissage
+Photo fish ID	Identification espèce	Fun + log rapide
+Règles locales basiques	Alerte “vérifie réglementation”	Sécurité
+Offline Trip Pack	Plan consultable sans réseau	Usage réel
+Export catch card	Partage social sans spot exact	Viral
+Feedback forecast	Note “utile/pas utile”	Amélioration
+7.3 P2 — Croissance
+Feature	Description	Pourquoi
+Groupes privés	Amis / clubs	Social sans spot theft
+Challenges	Défis mensuels	Engagement
+Leaderboards privés	Classements par groupe	Rétention
+Web dashboard	Historique et analytics	Power users
+Guide mode	Préparation de sorties clients	B2B
+Shop affiliate	Leurres recommandés	Revenu secondaire
+Articles SEO	Pages espèces/régions	Acquisition
+Import/export GPX	Spots et itinéraires	Avancé
+Multi-espèces	Carpe, truite, mer	Expansion contrôlée
+7.4 P3 — Moats avancés
+Feature	Description	Pourquoi
+Modèle personnalisé	Score calibré par utilisateur	Moat data
+Agrégation anonyme	Trends par zone sans spot exact	Intelligence collective
+Intégrations sondeur	Garmin/Lowrance plus tard	Pro users
+Club/Fédération dashboard	Stats anonymes	B2B
+White-label	Seulement gros partenaires	Revenu enterprise
+API forecast	Pour guides/shops/sites	Plateforme
+
+Attention au white-label : Rob Walling dit que la majorité des demandes white-label font perdre du temps si le partenaire n’a pas une vraie distribution ; il recommande de demander un gros upfront si tu le fais.
+
+8. Spécification UX écran par écran
+8.1 Écran d’accueil non connecté
+
+Objectif : expliquer la valeur en 10 secondes.
+
+Texte :
+
+Pêche mieux, pas plus au hasard.
+
+BitePilot analyse météo, espèce, lieu, saison et ton historique pour te donner un plan de pêche concret :
+quand partir, où commencer, quoi utiliser, et quoi changer si ça ne mord pas.
+
+CTA :
+
+“Créer mon plan gratuit”
+“Voir un exemple”
+
+Ne mets pas directement “abonne-toi”. Montre un exemple de plan.
+
+8.2 Exemple de plan public
+
+Avant inscription, l’utilisateur peut voir un exemple :
+
+Exemple — Brochet en étang
+
+Score : 81/100
+Meilleur moment : 07:30–10:00
+Zone : bordures exposées au vent, herbiers, arrivées d’eau
+Leurre : spinnerbait blanc/chartreuse ou shad 12 cm
+Animation : récupération lente avec pauses
+Plan B : jerkbait suspending près des cassures
+Pourquoi : ciel couvert + vent modéré + pression stable
+
+But : il comprend immédiatement le produit.
+
+8.3 Onboarding
+
+Écran 1 : type de pêche
+Écran 2 : espèces
+Écran 3 : niveau
+Écran 4 : mode de pêche
+Écran 5 : équipement
+Écran 6 : localisation ou ville
+Écran 7 : confidentialité
+Écran 8 : premier forecast
+
+Règle : ne pas dépasser 2 minutes.
+
+8.4 Home connecté
+
+Sections :
+
+Carte score du jour
+Meilleur créneau
+Espèce recommandée
+Plan rapide
+Conditions
+Dernière sortie
+CTA log / planifier
+
+Exemple :
+
+Autour de Nantes
+Aujourd’hui — Carnassier
+
+Score global : 76/100
+Meilleur créneau : 18:10–20:30
+Cible : perche, sandre
+Conseil : petits leurres souples naturels, pêche lente près du fond
+
+[Créer un plan détaillé]
+8.5 Trip Planner
+
+Inputs :
+
+date ;
+durée ;
+lieu/rayon ;
+espèce ;
+mode ;
+objectif ;
+niveau d’effort ;
+spots privés inclus oui/non.
+
+Output : 3 plans.
+
+Exemple :
+
+{
+  "plans": [
+    {
+      "rank": 1,
+      "title": "Plan A — Bordures exposées au vent",
+      "score": 82,
+      "confidence": "medium_high",
+      "best_window": "07:20-10:10",
+      "target_species": ["brochet", "perche"],
+      "zone_type": "herbiers, bordures exposées, cassures proches",
+      "tactic": "spinnerbait blanc/chartreuse, récupération linéaire lente",
+      "fallback": "shad 10-12 cm naturel en traction près du fond",
+      "why": [
+        "vent modéré favorable à l'activité en bordure",
+        "ciel couvert réduit la méfiance des poissons",
+        "pression stable"
+      ],
+      "warnings": [
+        "vérifie la réglementation locale",
+        "attention aux rafales après 11h"
+      ]
+    }
+  ]
+}
+8.6 AI Coach
+
+Le coach ne doit pas répondre comme un blog. Il doit être concis, contextualisé, orienté action.
+
+Exemple :
+
+Utilisateur :
+
+Je pêche le brochet demain matin, eau trouble, 12 degrés, vent fort. Je mets quoi ?
+
+Réponse :
+
+Commence avec un leurre très visible et vibrant.
+
+Plan :
+1. Spinnerbait blanc/chartreuse ou firetiger
+2. Shad 12–15 cm avec palette si tu en as
+3. Zones : bordures battues par le vent, obstacles, arrivées d’eau
+4. Animation : lente, pauses courtes, reste proche des structures
+
+Évite les petits leurres discrets au début : en eau trouble, le brochet doit détecter vibration + silhouette.
+8.7 Catch Log
+
+UX rapide :
+
+bouton “J’ai pris un poisson”
+bouton “Bredouille”
+photo optionnelle
+détection espèce optionnelle
+leurre utilisé
+taille/poids
+lieu privé
+sauvegarder
+
+Après sauvegarde :
+
+Belle prise. Ce poisson confirme que les bordures exposées étaient actives avec vent d’ouest.
+La prochaine fois dans des conditions similaires, BitePilot priorisera ce pattern.
+8.8 No-Catch Log
+
+Texte :
+
+Même une bredouille rend tes prochaines prévisions meilleures.
+
+Champs :
+
+durée ;
+spots essayés ;
+leurres ;
+activité vue ;
+eau claire/trouble ;
+commentaires.
+
+Output :
+
+Analyse rapide :
+Tu as surtout pêché les bordures peu profondes, mais les conditions indiquaient plutôt une activité lente et plus profonde.
+Prochaine sortie similaire : commence plus près des cassures, animation plus lente, leurre souple naturel.
+9. Moteur de prédiction
+9.1 Données à utiliser
+
+Sources de données possibles :
+
+Donnée	Source possible	Usage
+Météo	Open-Meteo Forecast API	température, pluie, vent, pression, nuages
+Prévision marine	Open-Meteo Marine API	vagues, mer, houle pour pêche mer
+Marées USA	NOAA CO-OPS	marées/courants US
+Débit/niveau rivières US	USGS Water Data	flow, gage height
+Solunar	calcul interne	lune, lever/coucher soleil, périodes majeures
+Historique utilisateur	base interne	personnalisation
+Catch logs	base interne	apprentissage
+Règles espèces	base interne	garde-fou
+Cartes	Mapbox/MapLibre/OSM	affichage
+Spots privés	base interne	personnalisation
+
+Open-Meteo propose une API météo jusqu’à 16 jours avec variables horaires, et une API marine pour des prévisions horaires marines sur 7 jours. NOAA CO-OPS donne accès à des observations et prédictions de stations, et USGS expose des données temps réel de streamflow/gage height via API.
+
+9.2 Score global
+
+Le score ne doit jamais être présenté comme une certitude. C’est un indice d’aide à la décision.
+
+Pseudo-formule :
+
+bite_score =
+  weather_score * 0.28
++ species_season_score * 0.18
++ time_window_score * 0.16
++ water_conditions_score * 0.14
++ solunar_score * 0.10
++ user_history_score * 0.10
++ safety_access_score * 0.04
+- missing_data_penalty
+
+Pour le MVP France carnassier, tu peux commencer avec :
+
+weather_score ;
+species_season_score ;
+time_window_score ;
+solunar_score ;
+user_history_score ;
+missing_data_penalty.
+9.3 Score météo
+
+Variables :
+
+température air ;
+variation température ;
+vent vitesse/direction ;
+couverture nuageuse ;
+pluie ;
+pression atmosphérique ;
+variation pression ;
+luminosité ;
+orage/risques.
+
+Pseudo-code :
+
+function weatherScore(data, species) {
+  let score = 50;
+
+  if (data.cloudCover > 60) score += 8;
+  if (data.windSpeed >= 8 && data.windSpeed <= 25) score += 7;
+  if (data.windSpeed > 40) score -= 20;
+  if (data.pressureTrend === "stable") score += 6;
+  if (data.pressureTrend === "rapid_drop") score -= 8;
+  if (data.rainIntensity === "light") score += 4;
+  if (data.rainIntensity === "storm") score -= 25;
+
+  if (species === "pike" && data.airTemp < 2) score -= 8;
+  if (species === "perch" && data.airTemp >= 8 && data.airTemp <= 22) score += 5;
+
+  return clamp(score, 0, 100);
+}
+9.4 Score créneau horaire
+
+Variables :
+
+lever du soleil ;
+coucher du soleil ;
+heure actuelle ;
+lune ;
+saison ;
+chaleur estivale ;
+pression de pêche.
+
+Logique simple :
+
+function timeWindowScore(hour, sunrise, sunset, season) {
+  let score = 50;
+
+  const minutesFromSunrise = diffMinutes(hour, sunrise);
+  const minutesFromSunset = diffMinutes(hour, sunset);
+
+  if (minutesFromSunrise >= -30 && minutesFromSunrise <= 180) score += 18;
+  if (minutesFromSunset >= -180 && minutesFromSunset <= 30) score += 18;
+
+  if (season === "summer" && hour >= 12 && hour <= 16) score -= 15;
+  if (season === "winter" && hour >= 11 && hour <= 15) score += 8;
+
+  return clamp(score, 0, 100);
+}
+9.5 Score espèce/saison
+
+Créer une table de règles.
+
+Exemple carnassier :
+
+{
+  "species": "pike",
+  "season_rules": [
+    {
+      "season": "spring",
+      "preferred_zones": ["shallow bays", "vegetation edges"],
+      "recommended_lures": ["spinnerbait", "jerkbait", "soft swimbait"],
+      "retrieve": "slow to medium",
+      "notes": "post-spawn behavior can vary"
+    },
+    {
+      "season": "summer",
+      "preferred_zones": ["weed lines", "shade", "deeper edges"],
+      "recommended_lures": ["topwater early", "spinnerbait", "shad"],
+      "retrieve": "morning/evening focus"
+    },
+    {
+      "season": "autumn",
+      "preferred_zones": ["baitfish areas", "drop-offs"],
+      "recommended_lures": ["large swimbait", "jerkbait", "spinnerbait"],
+      "retrieve": "cover water"
+    },
+    {
+      "season": "winter",
+      "preferred_zones": ["deep slow areas", "structure"],
+      "recommended_lures": ["soft shad", "jerkbait suspending"],
+      "retrieve": "slow"
+    }
+  ]
+}
+9.6 Niveau de confiance
+
+Le niveau de confiance est un avantage concurrentiel.
+
+function confidenceLevel(inputs) {
+  let confidence = 100;
+
+  if (!inputs.preciseLocation) confidence -= 15;
+  if (!inputs.waterTemp) confidence -= 10;
+  if (!inputs.flowData) confidence -= 8;
+  if (!inputs.userHistory || inputs.userHistory.length < 5) confidence -= 15;
+  if (!inputs.localCatchData) confidence -= 12;
+  if (inputs.forecastDaysAhead > 5) confidence -= 10;
+
+  if (confidence >= 80) return "high";
+  if (confidence >= 60) return "medium_high";
+  if (confidence >= 40) return "medium";
+  return "low";
+}
+
+UI :
+
+Confiance : moyenne
+Pourquoi : météo fiable disponible, mais peu d’historique personnel et pas de données locales de température d’eau.
+9.7 Fallback plan
+
+Chaque plan doit avoir un “si ça ne marche pas”.
+
+Exemple :
+
+Si aucune touche après 30 minutes :
+- change de profondeur avant de changer de leurre ;
+- passe des bordures aux cassures ;
+- ralentis l’animation ;
+- passe d’un leurre vibrant à un shad naturel ;
+- note “aucune activité” dans le journal.
+10. Architecture technique recommandée
+10.1 Stack simple pour vibe coder vite
+
+Mobile :
+
+React Native + Expo
+TypeScript
+Expo Router
+NativeWind ou Tamagui
+RevenueCat pour abonnements iOS/Android
+Mapbox ou MapLibre
+
+Web :
+
+Next.js
+Tailwind
+Landing page + dashboard admin + pages SEO
+
+Backend :
+
+Supabase
+PostgreSQL
+PostGIS
+Supabase Auth
+Edge Functions
+Supabase Storage
+Row Level Security
+
+IA :
+
+OpenAI API ou équivalent
+Modèle texte pour coach
+Modèle vision pour identification photo plus tard
+JSON mode / structured outputs
+
+Analytics :
+
+PostHog
+Sentry
+RevenueCat analytics
+Supabase logs
+
+Paiement :
+
+RevenueCat pour mobile
+Stripe pour web plus tard
+10.2 Pourquoi cette stack
+
+Tu veux vibe coder rapidement. Il faut éviter une architecture trop lourde.
+
+Expo = rapide pour mobile.
+Supabase = auth + DB + storage + edge functions.
+PostGIS = utile pour coordonnées/spots.
+RevenueCat = simplifie les abonnements mobile.
+Next.js = SEO + landing + admin.
+PostHog = analytics produit.
+10.3 Principes techniques
+Ne jamais exposer les clés API météo/IA côté client.
+Cacher les forecasts pour limiter les coûts API.
+Stocker la localisation exacte seulement si nécessaire.
+Utiliser RLS Supabase pour protéger les spots privés.
+Garder le moteur de scoring déterministe au début.
+Utiliser l’IA pour expliquer et personnaliser, pas pour inventer des données.
+Tous les outputs IA doivent être validés par un schéma JSON.
+Prévoir des disclaimers météo/réglementation.
+Garder une architecture modulaire : météo, scoring, coach, logs.
+11. Modèle de données
+11.1 Tables principales
+users (
+  id uuid primary key,
+  email text,
+  full_name text,
+  created_at timestamp,
+  updated_at timestamp
+);
+
+angler_profiles (
+  id uuid primary key,
+  user_id uuid references users(id),
+  country text,
+  region text,
+  department text,
+  experience_level text,
+  fishing_styles text[],
+  target_species text[],
+  fishing_modes text[],
+  max_travel_km int,
+  privacy_default text,
+  onboarding_completed boolean,
+  created_at timestamp,
+  updated_at timestamp
+);
+
+user_gear (
+  id uuid primary key,
+  user_id uuid references users(id),
+  gear_type text,
+  name text,
+  category text,
+  species_fit text[],
+  notes text,
+  created_at timestamp
+);
+
+locations (
+  id uuid primary key,
+  user_id uuid references users(id),
+  name text,
+  lat double precision,
+  lng double precision,
+  geohash text,
+  privacy text,
+  waterbody_type text,
+  notes text,
+  created_at timestamp,
+  updated_at timestamp
+);
+
+waterbodies (
+  id uuid primary key,
+  name text,
+  country text,
+  region text,
+  department text,
+  waterbody_type text,
+  lat double precision,
+  lng double precision,
+  geometry geography,
+  known_species text[],
+  regulation_zone_id uuid,
+  created_at timestamp
+);
+
+species (
+  id uuid primary key,
+  common_name text,
+  scientific_name text,
+  slug text,
+  category text,
+  regions text[],
+  active_months int[],
+  protected boolean,
+  created_at timestamp
+);
+
+species_behavior_rules (
+  id uuid primary key,
+  species_id uuid references species(id),
+  season text,
+  condition_key text,
+  condition_operator text,
+  condition_value text,
+  recommendation text,
+  weight int,
+  created_at timestamp
+);
+
+weather_snapshots (
+  id uuid primary key,
+  lat double precision,
+  lng double precision,
+  forecast_time timestamp,
+  temperature double precision,
+  pressure double precision,
+  pressure_trend text,
+  wind_speed double precision,
+  wind_direction double precision,
+  cloud_cover double precision,
+  precipitation double precision,
+  weather_code int,
+  source text,
+  raw_json jsonb,
+  created_at timestamp
+);
+
+marine_snapshots (
+  id uuid primary key,
+  lat double precision,
+  lng double precision,
+  forecast_time timestamp,
+  wave_height double precision,
+  wave_direction double precision,
+  sea_surface_temperature double precision,
+  source text,
+  raw_json jsonb,
+  created_at timestamp
+);
+
+river_snapshots (
+  id uuid primary key,
+  station_id text,
+  waterbody_id uuid,
+  observed_time timestamp,
+  flow double precision,
+  gauge_height double precision,
+  water_temperature double precision,
+  source text,
+  raw_json jsonb,
+  created_at timestamp
+);
+
+bite_forecasts (
+  id uuid primary key,
+  user_id uuid references users(id),
+  location_id uuid,
+  waterbody_id uuid,
+  species_id uuid references species(id),
+  forecast_date date,
+  score int,
+  confidence text,
+  best_windows jsonb,
+  positive_factors jsonb,
+  negative_factors jsonb,
+  missing_data jsonb,
+  raw_inputs jsonb,
+  created_at timestamp
+);
+
+trip_plans (
+  id uuid primary key,
+  user_id uuid references users(id),
+  forecast_id uuid references bite_forecasts(id),
+  title text,
+  planned_start timestamp,
+  planned_end timestamp,
+  target_species text[],
+  plan_json jsonb,
+  status text,
+  user_rating int,
+  created_at timestamp,
+  updated_at timestamp
+);
+
+recommendations (
+  id uuid primary key,
+  trip_plan_id uuid references trip_plans(id),
+  recommendation_type text,
+  title text,
+  body text,
+  priority int,
+  created_at timestamp
+);
+
+catch_logs (
+  id uuid primary key,
+  user_id uuid references users(id),
+  trip_plan_id uuid references trip_plans(id),
+  species_id uuid references species(id),
+  caught_at timestamp,
+  lat double precision,
+  lng double precision,
+  privacy text,
+  length_cm double precision,
+  weight_kg double precision,
+  lure_or_bait text,
+  lure_color text,
+  technique text,
+  photo_url text,
+  notes text,
+  weather_snapshot_id uuid,
+  created_at timestamp
+);
+
+no_catch_logs (
+  id uuid primary key,
+  user_id uuid references users(id),
+  trip_plan_id uuid references trip_plans(id),
+  started_at timestamp,
+  ended_at timestamp,
+  lat double precision,
+  lng double precision,
+  privacy text,
+  tried_lures text[],
+  tried_zones text[],
+  observed_activity text,
+  notes text,
+  weather_snapshot_id uuid,
+  created_at timestamp
+);
+
+spot_notes (
+  id uuid primary key,
+  user_id uuid references users(id),
+  location_id uuid references locations(id),
+  note text,
+  tags text[],
+  created_at timestamp,
+  updated_at timestamp
+);
+
+subscriptions (
+  id uuid primary key,
+  user_id uuid references users(id),
+  provider text,
+  provider_customer_id text,
+  plan text,
+  status text,
+  current_period_end timestamp,
+  created_at timestamp,
+  updated_at timestamp
+);
+
+user_events (
+  id uuid primary key,
+  user_id uuid,
+  event_name text,
+  properties jsonb,
+  created_at timestamp
+);
+
+ai_messages (
+  id uuid primary key,
+  user_id uuid references users(id),
+  trip_plan_id uuid,
+  role text,
+  content text,
+  structured_response jsonb,
+  created_at timestamp
+);
+
+feedback (
+  id uuid primary key,
+  user_id uuid references users(id),
+  target_type text,
+  target_id uuid,
+  rating int,
+  comment text,
+  created_at timestamp
+);
+
+regulations (
+  id uuid primary key,
+  country text,
+  region text,
+  department text,
+  species_id uuid references species(id),
+  season_start date,
+  season_end date,
+  min_size_cm double precision,
+  bag_limit int,
+  source_url text,
+  confidence text,
+  updated_at timestamp
+);
+12. API backend
+12.1 POST /api/onboarding
+
+Input :
+
+{
+  "user_id": "uuid",
+  "country": "FR",
+  "region": "Auvergne-Rhône-Alpes",
+  "department": "Rhône",
+  "experience_level": "intermediate",
+  "fishing_styles": ["carnassier"],
+  "target_species": ["brochet", "perche", "sandre"],
+  "fishing_modes": ["shore"],
+  "max_travel_km": 25,
+  "gear": ["spinnerbait", "soft_shad", "jerkbait"],
+  "privacy_default": "private"
+}
+
+Output :
+
+{
+  "success": true,
+  "profile_id": "uuid",
+  "next_step": "first_forecast"
+}
+12.2 GET /api/forecast
+
+Query :
+
+/api/forecast?lat=45.75&lng=4.85&species=brochet&date=2026-06-01
+
+Output :
+
+{
+  "forecast_id": "uuid",
+  "score": 78,
+  "confidence": "medium_high",
+  "best_windows": [
+    {
+      "start": "2026-06-01T06:40:00+02:00",
+      "end": "2026-06-01T09:30:00+02:00",
+      "score": 82
+    },
+    {
+      "start": "2026-06-01T18:20:00+02:00",
+      "end": "2026-06-01T20:45:00+02:00",
+      "score": 76
+    }
+  ],
+  "positive_factors": [
+    "Ciel couvert",
+    "Vent modéré",
+    "Pression stable"
+  ],
+  "negative_factors": [
+    "Données de température d’eau indisponibles"
+  ],
+  "summary": "Bon créneau carnassier, surtout tôt le matin sur bordures exposées."
+}
+12.3 POST /api/trip-plans
+
+Input :
+
+{
+  "user_id": "uuid",
+  "lat": 45.75,
+  "lng": 4.85,
+  "date": "2026-06-01",
+  "duration_hours": 3,
+  "species": ["brochet", "perche"],
+  "mode": "shore",
+  "include_private_spots": true
+}
+
+Output :
+
+{
+  "trip_plan_id": "uuid",
+  "plans": [
+    {
+      "rank": 1,
+      "title": "Bordures exposées au vent",
+      "score": 82,
+      "confidence": "medium_high",
+      "best_window": "06:40-09:30",
+      "target_species": ["brochet"],
+      "zone_type": "herbiers, bordures exposées, cassures proches",
+      "tactic": "spinnerbait blanc/chartreuse, récupération lente",
+      "fallback": "shad 12 cm naturel en traction près du fond",
+      "checklist": [
+        "spinnerbait",
+        "shad 10-12 cm",
+        "pince décrocheuse",
+        "mètre",
+        "carte de pêche"
+      ],
+      "warnings": [
+        "Vérifie la réglementation locale",
+        "Vent plus fort prévu après 11h"
+      ],
+      "why": [
+        "Vent modéré favorable",
+        "Ciel couvert",
+        "Pression stable"
+      ]
+    }
+  ]
+}
+12.4 POST /api/catch-logs
+
+Input :
+
+{
+  "user_id": "uuid",
+  "trip_plan_id": "uuid",
+  "species": "brochet",
+  "caught_at": "2026-06-01T08:12:00+02:00",
+  "lat": 45.75,
+  "lng": 4.85,
+  "privacy": "private",
+  "length_cm": 72,
+  "weight_kg": null,
+  "lure_or_bait": "spinnerbait",
+  "lure_color": "chartreuse_blanc",
+  "technique": "slow_retrieve",
+  "notes": "Touche en bordure exposée au vent."
+}
+
+Output :
+
+{
+  "success": true,
+  "insight": "Cette capture renforce le pattern bordures exposées + spinnerbait visible dans conditions couvertes."
+}
+12.5 POST /api/no-catch-logs
+
+Input :
+
+{
+  "user_id": "uuid",
+  "trip_plan_id": "uuid",
+  "started_at": "2026-06-01T07:00:00+02:00",
+  "ended_at": "2026-06-01T10:00:00+02:00",
+  "tried_lures": ["jerkbait", "shad"],
+  "tried_zones": ["shallow_edges", "open_water"],
+  "observed_activity": "none",
+  "notes": "Eau très claire, beaucoup de pêcheurs."
+}
+
+Output :
+
+{
+  "success": true,
+  "analysis": "La pression de pêche et l’eau claire peuvent expliquer l’absence d’activité. Prochaine sortie similaire : leurres plus discrets et zones moins exposées."
+}
+12.6 POST /api/coach
+
+Input :
+
+{
+  "user_id": "uuid",
+  "trip_plan_id": "uuid",
+  "message": "J’ai rien pris après 45 minutes, je change quoi ?"
+}
+
+Output :
+
+{
+  "answer": "Change d’abord de profondeur avant de changer complètement de spot. Passe des bordures aux cassures proches, ralentis l’animation, puis remplace le spinnerbait par un shad naturel 10-12 cm.",
+  "actions": [
+    "Changer de profondeur",
+    "Ralentir récupération",
+    "Tester shad naturel"
+  ],
+  "confidence": "medium"
+}
+13. Prompt système pour l’AI Coach
+
+À intégrer dans ton backend. L’IA ne doit pas parler librement sans contraintes.
+
+Tu es BitePilot Coach, un assistant IA spécialisé dans la pêche de loisir.
+
+Règles absolues :
+1. Utilise uniquement les données fournies dans le contexte : profil utilisateur, météo, espèce, saison, lieu approximatif, historique, matériel disponible, forecast.
+2. Ne garantis jamais qu’un utilisateur va attraper un poisson.
+3. Présente les recommandations comme des aides à la décision, pas comme des certitudes.
+4. Si une règle locale ou une réglementation est inconnue, dis clairement : “Vérifie la réglementation locale avant de pêcher.”
+5. Ne révèle jamais les spots privés d’un autre utilisateur.
+6. Si la météo semble dangereuse, priorise la sécurité et recommande de reporter.
+7. Réponds de manière concise, pratique et orientée action.
+8. Donne toujours un plan principal et un plan B.
+9. Explique toujours brièvement pourquoi.
+10. Évite le jargon ou explique-le simplement pour les débutants.
+
+Format de réponse obligatoire en JSON :
+{
+  "summary": "résumé court",
+  "score_interpretation": "explication du score si disponible",
+  "recommended_action": "quoi faire maintenant",
+  "best_time_window": "créneau conseillé",
+  "zone_strategy": "où commencer",
+  "bait_lure_strategy": "leurres/appâts recommandés",
+  "technique": "animation ou approche",
+  "fallback_plan": "quoi changer si ça ne marche pas",
+  "risks": ["risque météo", "risque réglementation", "autre"],
+  "confidence": "low | medium | medium_high | high",
+  "legality_note": "note réglementation",
+  "follow_up_question": "question utile optionnelle"
+}
+14. Exemple de prompt utilisateur interne pour générer un plan
+Contexte utilisateur :
+- Niveau : intermédiaire
+- Style : carnassier
+- Espèces : brochet, perche, sandre
+- Mode : bord
+- Matériel : spinnerbait, shad 10 cm, shad 12 cm, jerkbait suspending, crankbait
+- Région : Rhône, France
+- Préférence : sortie courte, maximiser chances de touches
+- Historique : 2 captures de perches sur shad naturel en soirée, 1 brochet sur spinnerbait chartreuse par ciel couvert
+
+Conditions :
+- Date : 2026-06-01
+- Créneau possible : 06:30-10:30
+- Température : 14-19°C
+- Vent : ouest 18 km/h
+- Nuages : 75%
+- Pluie : faible possible
+- Pression : stable
+- Données eau : indisponibles
+- Score calculé : 82/100
+- Confiance : medium_high
+
+Tâche :
+Génère un plan de pêche concret en JSON pour une sortie carnassier.
+15. Système de pricing
+
+Rob Walling rappelle qu’un SaaS sous-tarifé peut se bloquer lui-même, car un prix trop faible oblige à trouver beaucoup plus de clients et limite les canaux marketing accessibles. Il faut donc éviter de vendre à 1,99 €/mois.
+
+15.1 Plan gratuit
+
+Objectif : donner assez de valeur pour créer confiance.
+
+Gratuit :
+
+3 forecasts détaillés/semaine ;
+1 trip plan complet/semaine ;
+score du jour illimité mais résumé ;
+5 catch logs/mois ;
+coach limité à 10 messages/mois ;
+spots privés limités à 3 ;
+partage catch card.
+15.2 Plan Pro
+
+Prix recommandé :
+
+7,99 € / mois
+49 € / an en lancement
+puis 59–69 € / an
+
+Pro :
+
+forecasts illimités ;
+plans de sortie illimités ;
+forecast 10 jours ;
+coach IA illimité raisonnable ;
+notifications meilleur créneau ;
+spots privés illimités ;
+catch/no-catch logs illimités ;
+analyse post-sortie ;
+historique météo automatique ;
+offline trip pack ;
+confidentialité avancée.
+15.3 Plan Premium
+
+Prix :
+
+99 € / an
+
+Premium :
+
+identification poisson par photo ;
+recommandations avancées par équipement ;
+analytics personnelles ;
+groupes privés ;
+cartes avancées ;
+export data ;
+support prioritaire ;
+accès bêta.
+15.4 Lifetime launch deal
+
+Pour les 500 ou 1000 premiers utilisateurs :
+
+59 € lifetime ou 99 € lifetime
+limité dans le temps ;
+utile pour cash et feedback ;
+ne pas le garder indéfiniment.
+15.5 B2B futur
+
+Guide / club / magasin :
+
+29 €/mois : petit club
+79 €/mois : guide pro
+199 €/mois : structure avancée
+
+Features :
+
+préparation sorties clients ;
+rapports ;
+historique spots privés ;
+profils clients ;
+recommandations ;
+calendrier.
+16. Paywall
+16.1 Mauvais paywall à éviter
+
+À éviter absolument :
+
+L’utilisateur répond à 12 questions
+→ il est hypé
+→ il clique “voir mon résultat”
+→ surprise : abonnement obligatoire
+
+C’est exactement le genre de friction qui ressort dans certains avis FishAI.
+
+16.2 Bon paywall
+
+Parcours recommandé :
+
+Montrer un exemple avant inscription.
+Après onboarding, donner un premier forecast gratuit.
+Flouter seulement les détails avancés.
+Expliquer clairement ce que Pro débloque.
+Afficher prix mensuel/annuel immédiatement.
+Donner accès à “gérer mon abonnement”.
+
+Copy :
+
+Ton forecast gratuit est prêt.
+
+Score : 76/100
+Meilleur créneau : ce soir 18:10–20:30
+Cible : perche / sandre
+
+Passe en Pro pour débloquer :
+- plan complet avec leurres et zones
+- forecast 10 jours
+- coach IA illimité
+- notifications meilleur créneau
+- historique et analyse post-sortie
+
+7,99 €/mois ou 49 €/an en lancement.
+Annulation possible depuis ton compte App Store / Google Play.
+17. Vie privée, sécurité, conformité
+17.1 Données sensibles
+
+Ton app manipule :
+
+localisation ;
+photos ;
+historique de sorties ;
+habitudes ;
+éventuellement données de mineurs ;
+informations de paiement via tiers.
+
+La CNIL rappelle que les apps mobiles peuvent accéder à des données sensibles comme la localisation en temps réel et les photos, et que l’information utilisateur doit être claire et au bon moment. Elle distingue aussi permission technique et consentement RGPD : une permission système ne suffit pas toujours à constituer un consentement libre, spécifique, éclairé et univoque.
+
+17.2 Règles produit privacy
+Spots privés par défaut.
+Ne jamais partager coordonnées exactes sans action explicite.
+Option “masquer mon spot” active par défaut.
+Export/suppression des données.
+Consentement clair pour localisation.
+Consentement clair pour photos.
+Possibilité d’utiliser la ville sans GPS.
+Logs anonymisés pour améliorer les modèles.
+Pas de vente de données de localisation.
+Politique de confidentialité simple.
+17.3 Sécurité terrain
+
+L’app doit afficher des alertes :
+
+orage ;
+vent violent ;
+crue ;
+vague/houle dangereuse ;
+température extrême ;
+pêche de nuit avec précaution ;
+accès privé interdit.
+
+Le coach doit toujours pouvoir répondre :
+
+Les conditions semblent risquées. Je recommande de reporter ou de choisir un spot abrité.
+17.4 Réglementation
+
+Ne promets pas que l’app remplace les règles officielles.
+
+Texte permanent :
+
+Les recommandations de BitePilot sont indicatives. Vérifie toujours la réglementation locale, les périodes d’ouverture, tailles minimales, quotas et accès autorisés avant de pêcher.
+18. Moteur réglementaire
+18.1 MVP
+
+Au départ :
+
+afficher un rappel général ;
+lien vers source officielle ;
+champ “réglementation non vérifiée” ;
+base manuelle pour quelques espèces/régions.
+
+Ne fais pas croire que tu as toutes les règles parfaitement. En France, les règles peuvent varier selon département, type d’eau, catégorie, parcours, espèce, période.
+
+18.2 Version avancée
+
+Créer table regulations.
+
+Affichage :
+
+Réglementation :
+- Carte de pêche requise
+- Période et taille à vérifier localement
+- Source : fédération / AAPPMA locale
+- Dernière mise à jour : date
+- Confiance : moyenne
+18.3 Garde-fous IA
+
+Le coach ne doit pas recommander :
+
+pêche pendant fermeture ;
+conservation sous taille minimale ;
+braconnage ;
+accès propriété privée ;
+spot interdit ;
+espèces protégées.
+
+S’il ne sait pas :
+
+Je ne peux pas confirmer la règle locale. Vérifie auprès de la fédération départementale ou de l’AAPPMA avant de pêcher.
+19. Stratégie d’acquisition
+19.1 Ne commence pas par publicité massive
+
+Les ressources YC conseillent de recruter les premiers utilisateurs manuellement. Airbnb, Stripe et Pinterest ont tous commencé par des démarches très manuelles avec leurs premiers utilisateurs.
+
+Donc :
+
+pas de gros budget pub au départ ;
+pas de “big launch” ;
+pas de partenariat magique ;
+100 premiers utilisateurs à la main.
+19.2 Plan 0 à 100 utilisateurs
+Semaine 1 — Concierge
+
+Crée une landing page :
+
+Reçois ton plan de pêche IA personnalisé pour ce week-end.
+
+Formulaire :
+
+ville ;
+espèce ;
+niveau ;
+mode ;
+matériel ;
+jour prévu ;
+email ;
+téléphone optionnel.
+
+Tu génères manuellement les plans avec météo + règles + IA, puis tu envoies par email/WhatsApp.
+
+Objectif :
+
+30 plans envoyés ;
+15 retours ;
+5 personnes prêtes à payer ;
+3 témoignages.
+Semaine 2 — Communautés
+
+Canaux :
+
+groupes Facebook pêche carnassier France ;
+forums pêche ;
+Discords outdoor ;
+Reddit pêche ;
+TikTok commentaires ;
+clubs locaux ;
+magasins de pêche ;
+AAPPMA locales ;
+micro-influenceurs YouTube/TikTok.
+
+Message :
+
+Je construis un coach IA pour pêche carnassier en France.
+Je cherche 30 pêcheurs pour tester gratuitement des plans personnalisés avant leur sortie.
+En échange : retour honnête après la sortie.
+Semaine 3 — Micro-créateurs
+
+Trouve 20 créateurs locaux :
+
+1 000 à 20 000 abonnés ;
+pêche carnassier ;
+contenu régulier ;
+pas forcément gros influenceur.
+
+Offre :
+
+accès lifetime ;
+code ambassadeur ;
+pas de promesse de paiement au départ ;
+co-création de plans.
+Semaine 4 — Magasins de pêche
+
+Approche 10 magasins :
+
+Je donne un outil gratuit à vos clients : plan de pêche local basé sur météo + espèce + matériel.
+Je peux aussi recommander des types de leurres vendus chez vous, sans publicité mensongère.
+
+Ne fais pas marketplace au début. Juste QR code + coupon.
+
+20. Stratégie SEO
+20.1 Pages à créer
+
+Exemples :
+
+“Meilleure heure pour pêcher le brochet aujourd’hui”
+“Pêcher le sandre par pression atmosphérique”
+“Quel leurre pour la perche en eau claire”
+“Pêche carnassier météo couverte”
+“Pêche brochet vent d’ouest”
+“Calendrier pêche carnassier France”
+“Pêche brochet Rhône”
+“Pêche perche Loire”
+“Pêche sandre Saône”
+20.2 Format des pages
+
+Chaque page :
+
+explication claire ;
+météo/condition ;
+leurres recommandés ;
+erreurs fréquentes ;
+CTA “générer mon plan personnalisé”.
+
+Exemple structure :
+
+H1 : Meilleure heure pour pêcher le brochet aujourd’hui
+
+1. Résumé rapide
+2. Facteurs qui influencent le brochet
+3. Météo favorable
+4. Meilleurs créneaux
+5. Leurres recommandés
+6. Erreurs fréquentes
+7. Générer un plan personnalisé
+20.3 Outil gratuit SEO
+
+Créer une mini-page :
+
+Calculateur gratuit de score pêche carnassier
+
+Input :
+
+ville ;
+espèce ;
+date.
+
+Output gratuit :
+
+score résumé ;
+meilleur créneau ;
+CTA Pro pour plan complet.
+21. Boucles de croissance
+21.1 Catch Card partageable
+
+Après capture :
+
+Brochet 72 cm
+Score BitePilot : 82/100
+Pattern : bordure exposée + spinnerbait
+Spot exact masqué
+
+CTA :
+
+Génère ton plan de pêche
+
+Important : ne pas révéler coordonnées exactes.
+
+21.2 Referral
+Invite 3 amis pêcheurs → 1 mois Pro offert
+
+Mais uniquement après que l’utilisateur a logué une sortie. Sinon il n’a pas encore ressenti la valeur.
+
+21.3 Groupes privés
+
+Plus tard :
+
+groupe “amis” ;
+classement privé ;
+partage de plans ;
+spots masqués ;
+défis.
+21.4 Données personnelles comme switching cost
+
+Plus l’utilisateur logue :
+
+sorties ;
+captures ;
+bredouilles ;
+spots ;
+matériel ;
+
+plus le produit devient personnel. C’est ton moat. Rob Walling parle des switching costs comme un avantage fort quand le produit devient coûteux à quitter.
+
+22. Analytics produit
+22.1 Événements à tracker
+signup_started
+signup_completed
+onboarding_started
+onboarding_completed
+location_permission_requested
+location_permission_granted
+first_forecast_generated
+forecast_viewed
+trip_plan_created
+trip_plan_saved
+notification_enabled
+coach_message_sent
+catch_logged
+no_catch_logged
+forecast_feedback_given
+paywall_viewed
+trial_started
+subscription_started
+subscription_cancelled
+refund_requested
+22.2 KPIs
+
+Activation :
+
+onboarding completed rate ;
+first forecast generated ;
+time to first value < 90 secondes ;
+trip plan saved.
+
+Engagement :
+
+forecasts/user/week ;
+trip plans/user/month ;
+coach messages/user ;
+catch/no-catch logs ;
+notification opt-in.
+
+Rétention :
+
+D1 ;
+D7 ;
+D30 ;
+sorties répétées ;
+retour après notification.
+
+Monétisation :
+
+paywall conversion ;
+trial start ;
+trial to paid ;
+monthly churn ;
+annual conversion ;
+refund rate.
+
+Qualité prédiction :
+
+forecast helpfulness rating ;
+plan followed yes/no ;
+catch/no-catch ;
+user comment ;
+score vs outcome.
+22.3 Objectifs MVP
+
+Succès initial :
+
+Métrique	Objectif
+50 testeurs actifs	en 30 jours
+Onboarding completion	> 70%
+First forecast generated	> 80% des onboardés
+Trip plan saved	> 40%
+D7 retention	> 25%
+Sortie loguée	> 20%
+10 paiements ou précommandes	en 30-45 jours
+23. Admin dashboard
+
+À construire dès le MVP.
+
+Pages :
+
+Users
+Forecasts générés
+Trip plans
+Catch logs
+No-catch logs
+Feedback
+Paywall events
+Erreurs API
+Coûts IA/API
+Feature requests
+
+Objectif : apprendre vite.
+
+Les ressources que tu as données insistent sur le fait que les conversations utilisateurs doivent informer roadmap, positioning, pricing et marketing. Tu dois donc avoir un dashboard pour voir ce que les utilisateurs font vraiment.
+
+24. Process feature requests
+
+Ne construis pas tout ce que les pêcheurs demandent.
+
+Méthode Rob Walling :
+
+demandes absurdes ;
+no-brainers ;
+entre-deux.
+
+Il explique que les fondateurs doivent apprendre à séparer les idées utiles des distractions, car les clients ne savent pas forcément comment construire le logiciel.
+
+Applique ce tri :
+
+Crackpot
+
+Exemples :
+
+“Ajoute un réseau social complet comme Instagram”
+“Fais une marketplace de bateaux”
+“Ajoute toutes les espèces du monde”
+“Permets de voir les spots privés des autres”
+
+Réponse : non.
+
+No-brainer
+
+Exemples :
+
+“Je veux loguer une bredouille”
+“Je veux masquer mon spot”
+“Je veux savoir pourquoi le score est bas”
+“Je veux recevoir une alerte avant le meilleur créneau”
+
+Réponse : build.
+
+In-between
+
+Exemples :
+
+“Ajoute cartes bathymétriques”
+“Ajoute identification photo”
+“Ajoute groupes privés”
+“Ajoute réglementation complète”
+
+Réponse : attendre signaux, mesurer demande, prototyper léger.
+
+25. Contenu de marque
+25.1 Nom
+
+Mes préférés :
+
+BitePilot — international, propre, “pilote de morsure”.
+PêcheRadar — très clair en France.
+FishPlan AI — ultra explicite.
+BiteFlow — moderne.
+TackleMind — orienté matériel/tactique.
+
+Pour marché France : PêcheRadar AI est plus direct.
+Pour marché international : BitePilot AI est meilleur.
+
+25.2 Slogan
+
+Options :
+
+“Sache quand y aller, où commencer, quoi lancer.”
+“Ton plan de pêche avant chaque sortie.”
+“Arrête de pêcher au hasard.”
+“La météo ne suffit pas. Il te faut un plan.”
+“Prévois ta sortie. Adapte ta tactique. Apprends de chaque prise.”
+25.3 Landing page
+
+Structure :
+
+Hero:
+Pêche mieux, pas plus au hasard.
+BitePilot transforme météo, espèce, saison et ton historique en plan de pêche concret.
+
+CTA:
+Créer mon plan gratuit
+
+Section 1:
+Un score expliqué, pas une prédiction magique.
+
+Section 2:
+Ton plan de sortie :
+- meilleur créneau
+- zone à cibler
+- leurres/appâts
+- technique
+- plan B
+
+Section 3:
+Apprend de tes captures et de tes bredouilles.
+
+Section 4:
+Tes spots restent privés.
+
+Section 5:
+Pensé pour les pêcheurs carnassiers en France.
+
+Pricing:
+Gratuit / Pro / Premium
+
+FAQ:
+Est-ce que ça garantit des captures ? Non.
+Est-ce que mes spots sont publics ? Non.
+Est-ce que je peux utiliser sans GPS ? Oui.
+26. Spécification IA image / fish ID
+
+À ne pas mettre dans le MVP sauf si rapide.
+
+26.1 Fonction
+
+L’utilisateur upload une photo. L’IA propose :
+
+espèce probable ;
+niveau de confiance ;
+avertissement si incertain ;
+taille estimée seulement si repère visuel ;
+conseils de remise à l’eau ;
+ajout au log.
+26.2 Garde-fou
+
+Ne jamais dire :
+
+C’est certain à 100%.
+
+Dire :
+
+Espèce probable : perche commune
+Confiance : moyenne-haute
+Vérifie si tu comptes conserver le poisson.
+26.3 Données
+
+Ne pas entraîner sur photos utilisateur sans consentement explicite.
+
+27. Notifications
+27.1 Notifications utiles
+“Bon créneau demain matin”
+“Vent favorable ce soir”
+“Ton plan est prêt”
+“Pense à loguer ta sortie”
+“Conditions similaires à ta dernière capture”
+“Risque météo : vérifie avant de partir”
+27.2 Notifications à éviter
+spam quotidien ;
+“tu vas attraper un poisson” ;
+messages anxiogènes ;
+promotions trop fréquentes.
+27.3 Exemple
+🎣 Bon créneau carnassier demain 07:10–09:40
+Ciel couvert + vent modéré. Commence aux bordures exposées.
+28. UX offline
+
+Beaucoup de pêcheurs auront peu de réseau.
+
+Créer “Offline Trip Pack” :
+
+plan sauvegardé ;
+carte approximative ;
+checklist ;
+leurres ;
+horaires ;
+notes ;
+réglementation reminder ;
+bouton log offline, sync plus tard.
+29. Design system
+29.1 Style
+
+Ambiance :
+
+outdoor premium ;
+sombre/lisible ;
+cartes météo ;
+couleurs naturelles.
+
+Palette :
+
+Deep Navy: #0B172A
+River Blue: #1E88E5
+Moss Green: #2E7D32
+Sunrise Orange: #FF8A00
+Sand: #F5F1E8
+Danger Red: #E53935
+29.2 UI components
+ScoreCard
+ForecastFactorList
+TripPlanCard
+BestWindowTimeline
+TacticCard
+GearChecklist
+ConfidenceBadge
+PrivacyBadge
+CatchLogForm
+CoachMessage
+PaywallModal
+WeatherRiskBanner
+RegulationNotice
+29.3 Score visual
+
+Ne fais pas seulement un chiffre. Fais :
+
+82
+Très bon
+Confiance moyenne-haute
+
+Couleurs :
+
+0–30 : faible
+31–55 : moyen
+56–75 : bon
+76–90 : très bon
+91–100 : exceptionnel, mais rare
+30. Prompt complet à donner à ton IA de code
+
+Copie-colle ce bloc dans ton IA de code.
+
+Tu es une IA full-stack senior. Construis le MVP d’une app mobile appelée “BitePilot AI”, un concurrent légalement distinct de FishAI.
+
+Objectif produit :
+Créer une app mobile qui aide les pêcheurs carnassiers en France à préparer une sortie de pêche. L’app doit transformer météo, espèce ciblée, niveau, équipement et historique utilisateur en plan de pêche concret : meilleur créneau, stratégie de zone, leurres/appâts, technique, plan B, risques et niveau de confiance.
+
+Positionnement :
+“Ton plan de pêche avant chaque sortie : quand partir, où commencer, quoi utiliser, et quoi changer si ça ne mord pas.”
+
+Stack obligatoire :
+- Mobile : React Native + Expo + TypeScript + Expo Router
+- UI : NativeWind ou Tamagui
+- Backend : Supabase PostgreSQL + Auth + Storage + Edge Functions
+- DB géographique : PostGIS si possible
+- Paiements mobile : RevenueCat
+- Analytics : PostHog
+- Monitoring : Sentry
+- Météo : Open-Meteo via backend uniquement
+- IA : API LLM appelée côté backend uniquement
+- Cartes : Mapbox ou MapLibre
+
+Règles :
+- Ne jamais exposer les clés API côté client.
+- Les spots utilisateurs sont privés par défaut.
+- L’utilisateur peut utiliser l’app sans GPS en entrant une ville.
+- Ne jamais garantir une capture.
+- Toujours afficher un niveau de confiance.
+- Toujours rappeler de vérifier la réglementation locale.
+- Paywall transparent : montrer un premier forecast gratuit avant de demander paiement.
+- Ne pas construire de réseau social public dans le MVP.
+- Ne pas construire de marketplace.
+- Ne pas construire toutes les espèces au départ : focus brochet, perche, sandre.
+
+MVP screens :
+1. Landing / welcome
+2. Onboarding pêcheur
+3. Home forecast
+4. Trip Planner
+5. Trip Plan detail
+6. AI Coach
+7. Catch Log
+8. No-Catch Log
+9. History
+10. Paywall
+11. Settings privacy
+12. Admin dashboard web simple
+
+Onboarding fields :
+- country
+- region
+- department
+- experience_level: beginner/intermediate/advanced
+- fishing_styles: carnassier
+- target_species: brochet/perche/sandre
+- fishing_modes: shore/boat/kayak/float_tube
+- max_travel_km
+- gear list
+- privacy_default: private
+- location permission optional
+
+Core user flow :
+1. User opens app
+2. Completes onboarding
+3. Receives first free forecast
+4. Clicks “Créer mon plan”
+5. App generates 3 ranked trip plans
+6. User saves one plan
+7. User asks AI Coach questions
+8. After trip, user logs catch or no-catch
+9. App updates personal insights
+
+Data models :
+Create tables:
+users, angler_profiles, user_gear, locations, waterbodies, species, species_behavior_rules, weather_snapshots, bite_forecasts, trip_plans, recommendations, catch_logs, no_catch_logs, spot_notes, subscriptions, user_events, ai_messages, feedback, regulations.
+
+Forecast engine:
+Implement deterministic scoring first.
+
+bite_score =
+weather_score * 0.28
++ species_season_score * 0.18
++ time_window_score * 0.16
++ water_conditions_score * 0.14
++ solunar_score * 0.10
++ user_history_score * 0.10
++ safety_access_score * 0.04
+- missing_data_penalty
+
+For MVP, water_conditions_score can be neutral if unavailable.
+
+Each forecast must return:
+{
+  score,
+  confidence,
+  best_windows,
+  positive_factors,
+  negative_factors,
+  missing_data,
+  recommended_species,
+  tactic_summary
+}
+
+Trip plan output:
+{
+  plans: [
+    {
+      rank,
+      title,
+      score,
+      confidence,
+      best_window,
+      target_species,
+      zone_type,
+      tactic,
+      recommended_lures,
+      colors,
+      retrieve_style,
+      fallback,
+      checklist,
+      warnings,
+      why
+    }
+  ]
+}
+
+AI Coach:
+Create backend endpoint POST /api/coach. The AI must use structured JSON only.
+
+AI system prompt:
+“You are BitePilot Coach, an AI fishing assistant. Use only provided context. Do not guarantee catches. If regulation is unknown, tell the user to verify local rules. Never reveal private spots. Prioritize safety. Always give a main plan, fallback plan, short explanation, and confidence level.”
+
+AI response JSON:
+{
+  summary,
+  score_interpretation,
+  recommended_action,
+  best_time_window,
+  zone_strategy,
+  bait_lure_strategy,
+  technique,
+  fallback_plan,
+  risks,
+  confidence,
+  legality_note,
+  follow_up_question
+}
+
+API endpoints:
+POST /api/onboarding
+GET /api/forecast
+POST /api/trip-plans
+POST /api/coach
+POST /api/catch-logs
+POST /api/no-catch-logs
+GET /api/history
+POST /api/feedback
+POST /api/subscriptions/webhook
+
+Home screen:
+Show:
+- location
+- today score
+- best window
+- target species
+- tactic summary
+- confidence
+- CTA create trip plan
+- CTA log catch/no-catch
+
+Trip Planner:
+Inputs:
+- date
+- duration
+- target species
+- mode
+- radius
+- include private spots
+Output:
+- 3 plan cards ranked
+- detailed plan page
+
+Catch Log:
+Fields:
+- photo optional
+- species
+- length_cm
+- weight_kg optional
+- lure_or_bait
+- color
+- technique
+- caught_at
+- location private by default
+- notes
+
+No-Catch Log:
+Fields:
+- duration
+- tried_lures
+- tried_zones
+- observed_activity
+- notes
+- location private by default
+
+Paywall:
+Free:
+- 3 detailed forecasts/week
+- 1 trip plan/week
+- 5 logs/month
+- 10 coach messages/month
+Pro:
+- unlimited forecasts
+- unlimited trip plans
+- 10-day forecast
+- unlimited logs
+- AI coach
+- notifications
+- offline trip pack
+- private spots
+
+Pricing copy:
+“7,99 €/mois ou 49 €/an en lancement. Annulation via App Store / Google Play.”
+
+Privacy:
+Settings must include:
+- default spot privacy
+- delete account
+- export data
+- disable location
+- clear saved spots
+- manage subscription
+
+Analytics events:
+signup_completed
+onboarding_completed
+first_forecast_generated
+trip_plan_created
+trip_plan_saved
+coach_message_sent
+catch_logged
+no_catch_logged
+paywall_viewed
+trial_started
+subscription_started
+subscription_cancelled
+forecast_feedback_given
+
+Acceptance criteria:
+- User can complete onboarding in under 2 minutes.
+- User can generate first forecast without paying.
+- Forecast shows score, confidence, best time window, positive and negative factors.
+- User can create and save a trip plan.
+- User can ask AI Coach a contextual question.
+- User can log catch or no-catch.
+- Spots are private by default.
+- Paywall is clear and not deceptive.
+- App works without GPS using manual location.
+- Backend caches weather responses.
+- No API keys are exposed client-side.
+- All AI responses are JSON validated.
+31. Ce qu’il ne faut pas construire maintenant
+
+À ne pas faire dans le MVP :
+
+Mauvaise idée	Pourquoi
+Réseau social complet	Trop long, concurrence Fishbrain/FishAngler
+Marketplace matériel	Deux fronts à la fois
+Toutes les espèces	Trop large
+Tous les pays	Réglementations et données complexes
+Carte avancée bathymétrique	Cher et lent
+Classements publics	Peut créer de la triche et du spot stealing
+Promesse “attrape plus garanti”	Risque confiance/légal
+Scraping de données privées concurrents	Risque légal
+White-label immédiat	Distraction
+App sans log no-catch	Mauvais apprentissage
+Paywall agressif	Backlash utilisateur
+32. Plan de construction en 30 jours
+Semaine 1 — Validation sans vraie app
+
+Livrables :
+
+landing page ;
+formulaire ;
+30 plans manuels ;
+20 interviews ;
+5 préventes ou intentions de payer.
+
+Questions d’interview :
+
+Comment tu décides où pêcher ?
+Qu’est-ce que tu regardes avant une sortie ?
+Quelle est ta plus grosse frustration ?
+Tu utilises quelles apps aujourd’hui ?
+Qu’est-ce qui te ferait payer ?
+Qu’est-ce qui te ferait ne jamais utiliser l’app ?
+Tu veux garder tes spots privés comment ?
+Tu préfères score simple ou explication détaillée ?
+
+Les questions ouvertes sont essentielles : Rob Walling recommande de parler aux prospects, clients, non-clients et churned customers, et de poser des questions non directives sur leurs problèmes actuels.
+
+Semaine 2 — Prototype cliquable
+
+Livrables :
+
+Figma ou écran Expo basique ;
+onboarding ;
+home forecast fake/dynamique ;
+trip planner ;
+coach simulé ;
+log capture.
+
+Test :
+
+10 pêcheurs ;
+observation en visio ;
+mesurer confusion ;
+améliorer.
+Semaine 3 — MVP backend
+
+Livrables :
+
+Supabase ;
+auth ;
+tables ;
+Open-Meteo ;
+scoring ;
+trip plan ;
+coach endpoint ;
+catch/no-catch logs.
+Semaine 4 — Beta fermée
+
+Livrables :
+
+app Expo ;
+TestFlight / Android internal ;
+50 utilisateurs ;
+analytics ;
+paywall ;
+feedback loop.
+
+Objectif :
+
+50 utilisateurs ;
+20 sorties planifiées ;
+10 logs ;
+5 paiements.
+33. Stratégie de lancement
+33.1 Beta privée
+
+Nom :
+
+BitePilot Beta — 100 pêcheurs carnassiers France
+
+Message :
+
+Je cherche 100 pêcheurs carnassiers pour tester BitePilot, un coach IA qui prépare un plan de pêche selon météo, espèce, matériel et historique.
+
+Accès gratuit pendant la beta.
+En échange : retour honnête après chaque sortie.
+Tes spots restent privés.
+33.2 Lancement public
+
+Ne lance pas partout.
+
+Lancement ciblé :
+
+“Carnassier France”
+3 espèces
+10 départements pilotes
+20 micro-créateurs
+10 magasins
+contenu SEO.
+33.3 Offre de lancement
+Pro annuel à 49 € pour les 500 premiers.
+Puis 69 €/an.
+33.4 Témoignages recherchés
+
+Pas :
+
+“J’ai attrapé un poisson grâce à l’IA.”
+
+Mieux :
+
+“L’app m’a donné un plan clair et m’a évité de partir au hasard.”
+34. Moat long terme
+34.1 Données personnelles
+
+Chaque utilisateur crée :
+
+historique spots ;
+captures ;
+bredouilles ;
+matériel ;
+préférences ;
+patterns personnels.
+
+C’est difficile à copier.
+
+34.2 Modèle local
+
+Données par :
+
+espèce ;
+région ;
+saison ;
+météo ;
+technique ;
+succès/échec.
+34.3 Marque
+
+Rob Walling définit la marque comme la réputation : ce que les gens disent de ton produit quand tu n’es pas là. Ton angle de marque :
+
+L’app honnête, locale, privée, qui donne un vrai plan de pêche.
+
+34.4 UX
+
+Les gros concurrents ont beaucoup de features. Toi, tu gagnes par :
+
+simplicité ;
+rapidité ;
+clarté ;
+confiance ;
+recommandations actionnables.
+
+Dans les marchés concurrentiels, Rob Walling souligne qu’un nouvel entrant peut gagner avec une meilleure UX, un produit plus moderne et une capacité à shipper vite.
+
+35. Principaux risques
+35.1 Les prédictions peuvent être fausses
+
+Mitigation :
+
+niveau de confiance ;
+facteurs explicatifs ;
+log catch/no-catch ;
+“aide à la décision” ;
+amélioration personnalisée.
+35.2 Données locales insuffisantes
+
+Mitigation :
+
+commencer par forecast météo + règles espèces ;
+ne pas prétendre avoir données parfaites ;
+demander feedback utilisateur ;
+intégrer progressivement sources locales.
+35.3 Les pêcheurs protègent leurs spots
+
+Mitigation :
+
+privacy by default ;
+partage approximatif ;
+spots privés ;
+message clair.
+35.4 Paywall rejeté
+
+Mitigation :
+
+valeur gratuite réelle ;
+prix transparent ;
+essai clair ;
+pas de questionnaire piégeux.
+35.5 Trop de features
+
+Mitigation :
+
+focus carnassier France ;
+pas de social public ;
+pas de marketplace ;
+roadmap stricte.
+35.6 Coûts IA
+
+Mitigation :
+
+scoring déterministe ;
+IA uniquement pour explication/coach ;
+cache ;
+limites par plan ;
+réponses courtes ;
+logs coût par utilisateur.
+36. Version finale du produit à viser
+
+À terme, l’app doit devenir :
+
+Le carnet intelligent du pêcheur.
+
+Pas juste forecast.
+
+Elle doit savoir :
+
+où l’utilisateur pêche ;
+ce qu’il cible ;
+son matériel ;
+ce qui a marché ;
+ce qui a raté ;
+ses créneaux disponibles ;
+les conditions qu’il aime ;
+ses spots privés ;
+les patterns locaux.
+
+Et elle doit répondre :
+
+Tu as 3h samedi matin.
+Vu ton historique, tes spots et la météo, ton meilleur plan est celui-ci.
+
+C’est ça qui peut battre une app générique.
+
+37. Décision finale
+
+Construis BitePilot/PêcheRadar AI comme :
+
+MVP carnassier France
+Plan de sortie IA
+Score expliqué
+Coach contextuel
+Catch + no-catch log
+Spots privés
+Paywall clean
+Apprentissage personnel
+
+Ne construis pas un clone exact de FishAI. Construis le produit que les utilisateurs frustrés de FishAI, Fishbrain ou Fishing Points auraient envie d’essayer parce qu’il est :
+
+plus simple ;
+plus transparent ;
+plus local ;
+plus actionnable ;
+plus respectueux.
+
+La première version doit être petite, mais vraiment utile. Comme le rappellent tes ressources YC : lance vite, parle aux utilisateurs, mesure, itère, et cherche d’abord quelques utilisateurs qui adorent le produit
