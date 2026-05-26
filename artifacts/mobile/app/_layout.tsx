@@ -16,6 +16,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ProfileProvider } from "@/context/ProfileContext";
 import { JournalProvider } from "@/context/JournalContext";
+import { CollectionProvider } from "@/context/CollectionContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -63,7 +64,9 @@ export default function RootLayout() {
             <KeyboardProvider>
               <ProfileProvider>
                 <JournalProvider>
-                  <RootLayoutNav />
+                  <CollectionProvider>
+                    <RootLayoutNav />
+                  </CollectionProvider>
                 </JournalProvider>
               </ProfileProvider>
             </KeyboardProvider>
