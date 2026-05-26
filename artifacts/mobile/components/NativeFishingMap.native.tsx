@@ -38,6 +38,7 @@ const DEFAULT_ZOOM = 13;
 const MIN_ZOOM = 2.2;
 const MAX_ZOOM = 18;
 const EMPTY_SELECTED_ID = '__none__';
+type BasemapMode = 'topographic' | 'satellite';
 
 interface Viewport {
   width: number;
@@ -99,24 +100,29 @@ const SATELLITE_STYLE: StyleSpecification = {
   ],
 };
 
-const STANDARD_STYLE: StyleSpecification = {
+const TOPOGRAPHIC_STYLE: StyleSpecification = {
   version: 8,
   glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
   sources: {
-    osm: {
+    esriTopographic: {
       type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      ],
       tileSize: 256,
-      attribution: 'OpenStreetMap contributors',
+      attribution: 'Esri World Topographic Map',
     },
   },
   layers: [
     {
-      id: 'osm-standard',
+      id: 'esri-topographic',
       type: 'raster',
-      source: 'osm',
+      source: 'esriTopographic',
       paint: {
         'raster-fade-duration': 80,
+        'raster-resampling': 'linear',
+        'raster-saturation': -0.04,
+        'raster-contrast': 0.08,
       },
     },
   ],
@@ -260,7 +266,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     center: [anchor.lng, anchor.lat],
     zoom: DEFAULT_ZOOM,
   });
-  const [basemap, setBasemap] = useState<'satellite' | 'standard'>('satellite');
+  const [basemap, setBasemap] = useState<BasemapMode>('topographic');
 
   const spotFeatures = useMemo(() => buildFishSpotFeatureCollection(spots), [spots]);
   const waterZoneFeatures = useMemo(() => buildWaterZoneFeatureCollection(spots), [spots]);
@@ -274,7 +280,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     spots.forEach((spot) => byId.set(spot.id, spot));
     return byId;
   }, [spots]);
-  const mapStyle = basemap === 'satellite' ? SATELLITE_STYLE : STANDARD_STYLE;
+  const mapStyle = basemap === 'satellite' ? SATELLITE_STYLE : TOPOGRAPHIC_STYLE;
 
   const clearTimers = useCallback(() => {
     if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
@@ -530,7 +536,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.controlButton}
-          onPress={() => setBasemap((mode) => (mode === 'satellite' ? 'standard' : 'satellite'))}
+          onPress={() => setBasemap((mode) => (mode === 'satellite' ? 'topographic' : 'satellite'))}
         >
           <Feather name="layers" size={17} color="#0B1220" />
         </TouchableOpacity>
@@ -544,7 +550,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
       </View>
 
       <Text style={styles.attribution}>
-        {basemap === 'satellite' ? 'Esri imagery' : 'OpenStreetMap'} | OSM + iNaturalist
+        {basemap === 'satellite' ? 'Esri imagery' : 'Esri topo'} | OSM + iNaturalist
       </Text>
     </View>
   );

@@ -28,6 +28,7 @@ const MAX_ZOOM = 18;
 const CAMERA_IDLE_DELAY_MS = 220;
 const CHROME_RETURN_DELAY_MS = 900;
 const EMPTY_SELECTED_ID = '__none__';
+type BasemapMode = 'topographic' | 'satellite';
 
 interface Viewport {
   width: number;
@@ -92,23 +93,28 @@ const SATELLITE_STYLE: StyleSpecification = {
   ],
 };
 
-const STANDARD_STYLE: StyleSpecification = {
+const TOPOGRAPHIC_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    osm: {
+    esriTopographic: {
       type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      ],
       tileSize: 256,
-      attribution: 'OpenStreetMap contributors',
+      attribution: 'Esri World Topographic Map',
     },
   },
   layers: [
     {
-      id: 'osm-standard',
+      id: 'esri-topographic',
       type: 'raster',
-      source: 'osm',
+      source: 'esriTopographic',
       paint: {
         'raster-fade-duration': 80,
+        'raster-resampling': 'linear',
+        'raster-saturation': -0.04,
+        'raster-contrast': 0.08,
       },
     },
   ],
@@ -403,14 +409,14 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
   const anchorFeaturesRef = useRef<AnchorFeatureCollection>({ type: 'FeatureCollection', features: [] });
   const spotsByIdRef = useRef(new Map<string, FishingSpot>());
   const selectedSpotIdRef = useRef(selectedSpot?.id);
-  const lastBasemapRef = useRef<'satellite' | 'standard'>('satellite');
+  const lastBasemapRef = useRef<BasemapMode>('topographic');
   const callbacksRef = useRef<CallbackRefs>({
     onSelectSpot,
     onInteractionStart,
     onInteractionEnd,
     onCameraIdle,
   });
-  const [basemap, setBasemap] = useState<'satellite' | 'standard'>('satellite');
+  const [basemap, setBasemap] = useState<BasemapMode>('topographic');
 
   const spotFeatures = useMemo(() => buildFishSpotFeatureCollection(spots), [spots]);
   const waterZoneFeatures = useMemo(() => buildWaterZoneFeatureCollection(spots), [spots]);
@@ -495,7 +501,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: SATELLITE_STYLE,
+      style: TOPOGRAPHIC_STYLE,
       center: [anchor.lng, anchor.lat],
       zoom: DEFAULT_ZOOM,
       minZoom: MIN_ZOOM,
@@ -615,7 +621,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     if (!map || lastBasemapRef.current === basemap) return;
     lastBasemapRef.current = basemap;
     styleLoadedRef.current = false;
-    map.setStyle(basemap === 'satellite' ? SATELLITE_STYLE : STANDARD_STYLE);
+    map.setStyle(basemap === 'satellite' ? SATELLITE_STYLE : TOPOGRAPHIC_STYLE);
   }, [basemap]);
 
   const zoomBy = useCallback((delta: number) => {
@@ -660,7 +666,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.controlButton}
-          onPress={() => setBasemap((mode) => (mode === 'satellite' ? 'standard' : 'satellite'))}
+          onPress={() => setBasemap((mode) => (mode === 'satellite' ? 'topographic' : 'satellite'))}
         >
           <Feather name="layers" size={17} color="#0B1220" />
         </TouchableOpacity>
@@ -674,7 +680,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
       </View>
 
       <Text style={styles.attribution}>
-        {basemap === 'satellite' ? 'Esri imagery' : 'OpenStreetMap'} | OSM + iNaturalist
+        {basemap === 'satellite' ? 'Esri imagery' : 'Esri topo'} | OSM + iNaturalist
       </Text>
     </View>
   );
