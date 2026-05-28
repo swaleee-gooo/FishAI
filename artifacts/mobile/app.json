@@ -28,7 +28,8 @@
         "NSCameraUsageDescription": "Prenez une photo de votre capture pour l'ajouter à votre journal.",
         "NSPhotoLibraryUsageDescription": "Accédez à vos photos pour ajouter une image à votre capture.",
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "2"
     },
     "android": {
       "permissions": [
