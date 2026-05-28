@@ -1,11 +1,11 @@
 {
   "expo": {
     "name": "BitePilot AI",
-    "slug": "mobile",
+    "slug": "bitepilot-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "bitepilot",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
@@ -15,11 +15,13 @@
     },
     "ios": {
       "supportsTablet": false,
+      "bundleIdentifier": "com.idrisscarta.bitepilotai.dev",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "BitePilot utilise votre position pour afficher les conditions de pêche locales.",
         "NSLocationAlwaysUsageDescription": "BitePilot utilise votre position pour les alertes de meilleur créneau.",
         "NSCameraUsageDescription": "Prenez une photo de votre capture pour l'ajouter à votre journal.",
-        "NSPhotoLibraryUsageDescription": "Accédez à vos photos pour ajouter une image à votre capture."
+        "NSPhotoLibraryUsageDescription": "Accédez à vos photos pour ajouter une image à votre capture.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -69,6 +71,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b67de485-d1bf-4577-9026-faa2ef77d5e6"
+      }
+    },
+    "owner": "idrisscarta"
   }
 }
