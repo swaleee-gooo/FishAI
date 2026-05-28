@@ -3,6 +3,9 @@
     "name": "BitePilot AI",
     "slug": "bitepilot-ai",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bitepilot",
@@ -12,6 +15,9 @@
       "image": "./assets/images/icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#0D1B2A"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b67de485-d1bf-4577-9026-faa2ef77d5e6"
     },
     "ios": {
       "supportsTablet": false,

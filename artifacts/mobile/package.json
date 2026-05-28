@@ -10,6 +10,10 @@
     "ios:dev": "pnpm exec expo run:ios",
     "build": "node scripts/build.js",
     "serve": "node server/serve.js",
+    "eas:update:development": "pnpm dlx eas-cli@latest update --channel development",
+    "eas:update:preview": "pnpm dlx eas-cli@latest update --channel preview",
+    "eas:update:production": "pnpm dlx eas-cli@latest update --channel production",
+    "eas:testflight": "pnpm dlx eas-cli@latest build --platform ios --profile production --auto-submit",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -67,6 +71,7 @@
     "@turf/nearest-point-on-line": "^7.3.5",
     "expo-camera": "^17.0.10",
     "expo-dev-client": "~6.0.21",
+    "expo-updates": "~29.0.17",
     "maplibre-gl": "5.24.0"
   }
 }
