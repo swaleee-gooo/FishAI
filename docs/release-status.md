@@ -6,6 +6,8 @@ This file tracks what has been completed from the release checklist and what sti
 
 ## Completed in the repository
 
+- Git branch pushed: `origin/codex/fish-map-engine`.
+- Manual PR URL: `https://github.com/swaleee-gooo/FishAI/pull/new/codex/fish-map-engine`.
 - Production readiness gate exists: `pnpm run production:check`.
 - Strict env gate exists: `pnpm run production:check:env`.
 - Root `pnpm lint`, `pnpm test`, `pnpm run typecheck`, and `pnpm run build` are wired.
@@ -151,4 +153,3 @@ pnpm lint
 pnpm test
 pnpm run build
 ```
-
