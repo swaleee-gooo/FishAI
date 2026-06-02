@@ -36,6 +36,10 @@ npm-debug.log
 yarn-error.log
 testem.log
 /typings
+.env
+.env.*
+!.env.example
+!*.env.example
 
 # System Files
 .DS_Store
@@ -47,3 +51,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Supabase CLI local state
+/supabase/.temp/

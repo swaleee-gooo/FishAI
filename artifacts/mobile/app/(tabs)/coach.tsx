@@ -1,254 +1,374 @@
-import React, { useRef, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
+  KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
-import { useProfile } from '@/context/ProfileContext';
-import { useColors } from '@/hooks/useColors';
-import { getCurrentSeason } from '@/services/weather';
 
-interface Message {
+import { useProfile } from '@/context/ProfileContext';
+import { apiBaseUrl } from '@/services/apiBaseUrl';
+import { buildCoachModel } from '@/services/hubPagesViewModel';
+
+const UI = {
+  bg: '#F4F8F5',
+  ink: '#13231E',
+  muted: '#6B7771',
+  subtle: '#A3ADA8',
+  line: '#E2EAE6',
+  white: '#FFFFFF',
+  green: '#19C486',
+  greenSoft: '#DDF7EC',
+  shadow: '#C8D6D0',
+};
+
+type Message = {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'assistant' | 'user';
   content: string;
+};
+
+function createId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const QUICK_QUESTIONS = [
-  'Quel leurre utiliser par vent fort ?',
-  'Pourquoi mon score est moyen aujourd\'hui ?',
-  'Je n\'ai rien pris depuis 1h, que faire ?',
-  'Meilleure heure pour le brochet ce soir ?',
-];
-
-const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN ?? 'localhost'}/api`;
-
-const generateId = () => Date.now().toString() + Math.random().toString(36).substr(2, 9);
+function coachLocationName(profile: { locationName: string; lat: number | null; lng: number | null }) {
+  const name = profile.locationName.trim();
+  const hasPreciseLocation = profile.lat !== null && profile.lng !== null;
+  const isStoredParis = name.toLowerCase() === 'paris';
+  const isNearParis =
+    hasPreciseLocation &&
+    Math.abs((profile.lat ?? 0) - 48.8566) < 0.15 &&
+    Math.abs((profile.lng ?? 0) - 2.3522) < 0.15;
+  if (hasPreciseLocation && isStoredParis && !isNearParis) return 'ta position actuelle';
+  return name || 'ta zone';
+}
 
 export default function CoachScreen() {
-  const colors = useColors();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { profile } = useProfile();
-
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: `Bonjour ! Je suis le Coach BitePilot. Posez-moi vos questions sur la peche carnassier, les conditions du jour, ou les techniques adaptees a votre situation.`,
-    },
-  ]);
+  const { profile, isLoaded } = useProfile();
+  const locationName = coachLocationName(profile);
+  const model = useMemo(
+    () => buildCoachModel(profile.name, locationName),
+    [locationName, profile.name]
+  );
   const [input, setInput] = useState('');
+  const [messages, setMessages] = useState<Message[]>([
+    { id: 'welcome', role: 'assistant', content: model.greeting },
+  ]);
   const [loading, setLoading] = useState(false);
-  const listRef = useRef<FlatList>(null);
+  const topPad = Platform.OS === 'web' ? 24 : insets.top;
+  const bottomPad = Platform.OS === 'web' ? 24 : insets.bottom;
 
-  const sendMessage = async (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed || loading) return;
+  useEffect(() => {
+    if (!isLoaded) return;
+    setMessages((current) => {
+      if (current.length !== 1 || current[0]?.id !== 'welcome') return current;
+      return [{ id: 'welcome', role: 'assistant', content: model.greeting }];
+    });
+  }, [isLoaded, model.greeting]);
+
+  const sendMessage = async (value: string) => {
+    const text = value.trim();
+    if (!text || loading) return;
+
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setInput('');
-
-    const userMsg: Message = { id: generateId(), role: 'user', content: trimmed };
-    setMessages((prev) => [userMsg, ...prev]);
     setLoading(true);
+    setMessages((current) => [...current, { id: createId(), role: 'user', content: text }]);
 
     try {
-      const history = messages.slice(0, 10).map((m) => ({ role: m.role, content: m.content }));
-      const res = await fetch(`${API_BASE}/coach`, {
+      const baseUrl = apiBaseUrl();
+      if (!baseUrl) throw new Error('missing_api_base_url');
+
+      const response = await fetch(`${baseUrl}/coach`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: trimmed,
+          message: text,
           profile: {
-            level: profile.level || 'intermediaire',
+            level: profile.level,
             targetSpecies: profile.targetSpecies,
             gear: profile.gear,
             locationName: profile.locationName,
             fishingModes: profile.fishingModes,
           },
-          weatherContext: {
-            season: getCurrentSeason(),
-            locationName: profile.locationName,
-          },
-          conversationHistory: history,
         }),
       });
-
-      let answer = '';
-      if (res.ok) {
-        const data = await res.json() as { answer: string };
-        answer = data.answer;
-      } else {
-        answer = 'Desole, le coach est temporairement indisponible. Verifiez votre connexion.';
-      }
-
-      const assistantMsg: Message = { id: generateId(), role: 'assistant', content: answer };
-      setMessages((prev) => [assistantMsg, ...prev]);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const payload = (await response.json().catch(() => ({}))) as { answer?: string; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? 'coach_unavailable');
+      setMessages((current) => [
+        ...current,
+        {
+          id: createId(),
+          role: 'assistant',
+          content:
+            payload.answer ||
+            "Je te conseille de rester sur les bordures actives, pêcher lentement et viser le créneau autour de 18h10.",
+        },
+      ]);
     } catch {
-      const errMsg: Message = {
-        id: generateId(),
-        role: 'assistant',
-        content: 'Impossible de contacter le coach. Verifiez votre connexion internet.',
-      };
-      setMessages((prev) => [errMsg, ...prev]);
+      setMessages((current) => [
+        ...current,
+        {
+          id: createId(),
+          role: 'assistant',
+          content:
+            "Je n'arrive pas à joindre le coach pour l'instant. Sur ces conditions, privilégie un leurre souple naturel près des herbiers.",
+        },
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
-  const topPad = Platform.OS === 'web' ? 67 : insets.top;
-  const botPad = Platform.OS === 'web' ? 34 : insets.bottom;
-
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      behavior="padding"
-      keyboardVerticalOffset={0}
-    >
-      <View style={[styles.headerBar, { paddingTop: topPad + 8, borderBottomColor: colors.border }]}>
-        <View style={[styles.avatarWrap, { backgroundColor: colors.primary + '22' }]}>
-          <Feather name="anchor" size={18} color={colors.primary} />
-        </View>
-        <View>
-          <Text style={[styles.coachName, { color: colors.foreground }]}>Coach BitePilot</Text>
-          <Text style={[styles.coachSubtitle, { color: colors.mutedForeground }]}>Expert peche carnassier</Text>
-        </View>
-      </View>
-
-      <FlatList
-        ref={listRef}
-        data={messages}
-        keyExtractor={(m) => m.id}
-        inverted
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={loading ? (
-          <View style={[styles.bubble, styles.assistantBubble, { backgroundColor: colors.card }]}>
-            <ActivityIndicator color={colors.primary} size="small" />
+    <View style={styles.root}>
+      <StatusBar style="dark" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboard}
+      >
+        <View style={[styles.header, { paddingTop: topPad + 10 }]}>
+          <TouchableOpacity activeOpacity={0.84} onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="chevron-left" size={22} color={UI.ink} />
+          </TouchableOpacity>
+          <View style={styles.coachAvatar}>
+            <Feather name="star" size={18} color={UI.ink} />
           </View>
-        ) : null}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.bubble,
-              item.role === 'user'
-                ? [styles.userBubble, { backgroundColor: colors.primary }]
-                : [styles.assistantBubble, { backgroundColor: colors.card }],
-            ]}
-          >
-            <Text
+          <View style={styles.headerCopy}>
+            <Text style={styles.headerTitle}>{model.title}</Text>
+            <View style={styles.statusRow}>
+              <View style={styles.statusDot} />
+              <Text style={styles.statusText}>{model.status}</Text>
+            </View>
+          </View>
+        </View>
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.messages}
+        >
+          {messages.map((message) => (
+            <View
+              key={message.id}
               style={[
-                styles.bubbleText,
-                { color: item.role === 'user' ? colors.primaryForeground : colors.foreground },
+                styles.bubble,
+                message.role === 'user' ? styles.userBubble : styles.assistantBubble,
               ]}
             >
-              {item.content}
-            </Text>
+              <Text style={[styles.bubbleText, message.role === 'user' ? styles.userBubbleText : null]}>
+                {message.content}
+              </Text>
+            </View>
+          ))}
+          {loading ? (
+            <View style={[styles.bubble, styles.assistantBubble]}>
+              <Text style={styles.bubbleText}>Le coach analyse ta question...</Text>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        <View style={[styles.footer, { paddingBottom: bottomPad + 12 }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions}>
+            {model.suggestions.map((suggestion) => (
+              <TouchableOpacity
+                key={suggestion.label}
+                activeOpacity={0.84}
+                onPress={() => void sendMessage(suggestion.label)}
+                style={styles.suggestionChip}
+              >
+                <Text numberOfLines={1} style={styles.suggestionText}>{suggestion.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <View style={styles.inputRow}>
+            <View style={styles.inputWrap}>
+              <TextInput
+                value={input}
+                onChangeText={setInput}
+                onSubmitEditing={() => void sendMessage(input)}
+                placeholder="Pose ta question..."
+                placeholderTextColor={UI.muted}
+                returnKeyType="send"
+                style={styles.input}
+              />
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.84}
+              disabled={!input.trim() || loading}
+              onPress={() => void sendMessage(input)}
+              style={[styles.sendButton, (!input.trim() || loading) ? styles.sendButtonDisabled : null]}
+            >
+              <Feather name="arrow-up" size={23} color={UI.ink} />
+            </TouchableOpacity>
           </View>
-        )}
-      />
-
-      {messages.length === 1 && (
-        <View style={styles.suggestions}>
-          <ScrollHint colors={colors} questions={QUICK_QUESTIONS} onSelect={sendMessage} />
         </View>
-      )}
-
-      <View style={[styles.inputBar, { borderTopColor: colors.border, paddingBottom: botPad + 8, backgroundColor: colors.background }]}>
-        <TextInput
-          style={[styles.textInput, { backgroundColor: colors.card, color: colors.foreground }]}
-          placeholder="Posez votre question..."
-          placeholderTextColor={colors.mutedForeground}
-          value={input}
-          onChangeText={setInput}
-          onSubmitEditing={() => sendMessage(input)}
-          returnKeyType="send"
-          multiline
-          maxLength={500}
-        />
-        <TouchableOpacity
-          style={[styles.sendBtn, { backgroundColor: colors.primary, opacity: !input.trim() || loading ? 0.5 : 1 }]}
-          onPress={() => sendMessage(input)}
-          disabled={!input.trim() || loading}
-          activeOpacity={0.8}
-        >
-          <Feather name="send" size={18} color={colors.primaryForeground} />
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
-  );
-}
-
-function ScrollHint({ colors, questions, onSelect }: {
-  colors: ReturnType<typeof useColors>;
-  questions: string[];
-  onSelect: (q: string) => void;
-}) {
-  return (
-    <View style={styles.quickList}>
-      {questions.map((q, i) => (
-        <TouchableOpacity
-          key={i}
-          onPress={() => onSelect(q)}
-          activeOpacity={0.8}
-          style={[styles.quickChip, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <Text style={[styles.quickText, { color: colors.foreground }]}>{q}</Text>
-        </TouchableOpacity>
-      ))}
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  headerBar: {
+  root: {
+    flex: 1,
+    backgroundColor: UI.bg,
+  },
+  keyboard: {
+    flex: 1,
+  },
+  header: {
+    minHeight: 118,
+    paddingHorizontal: 27,
+    paddingBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
     borderBottomWidth: 1,
+    borderBottomColor: UI.line,
   },
-  avatarWrap: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  coachName: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
-  coachSubtitle: { fontSize: 12, fontFamily: 'Inter_400Regular' },
-  listContent: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  bubble: { borderRadius: 16, padding: 14, maxWidth: '85%' },
-  userBubble: { alignSelf: 'flex-end', borderBottomRightRadius: 4 },
-  assistantBubble: { alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
-  bubbleText: { fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 21 },
-  suggestions: { paddingHorizontal: 16, paddingBottom: 8 },
-  quickList: { gap: 6 },
-  quickChip: { borderRadius: 10, padding: 12, borderWidth: 1 },
-  quickText: { fontSize: 13, fontFamily: 'Inter_400Regular' },
-  inputBar: {
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: UI.white,
+    borderWidth: 1,
+    borderColor: 'rgba(19,35,30,0.06)',
+  },
+  coachAvatar: {
+    width: 36,
+    height: 36,
+    marginLeft: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: UI.green,
+  },
+  headerCopy: {
+    marginLeft: 12,
+  },
+  headerTitle: {
+    color: UI.ink,
+    fontFamily: 'Inter_900Black',
+    fontSize: 15,
+    lineHeight: 18,
+  },
+  statusRow: {
+    marginTop: 3,
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    borderTopWidth: 1,
+    alignItems: 'center',
+    gap: 5,
   },
-  textInput: {
-    flex: 1,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: UI.green,
+  },
+  statusText: {
+    color: UI.green,
+    fontFamily: 'Inter_800ExtraBold',
+    fontSize: 12,
+  },
+  messages: {
+    flexGrow: 1,
+    paddingHorizontal: 27,
+    paddingTop: 18,
+    paddingBottom: 18,
+  },
+  bubble: {
+    maxWidth: '83%',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 10,
+  },
+  assistantBubble: {
+    alignSelf: 'flex-start',
+    backgroundColor: UI.white,
+    borderWidth: 1,
+    borderColor: UI.line,
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: UI.green,
+  },
+  bubbleText: {
+    color: UI.ink,
+    fontFamily: 'Inter_500Medium',
     fontSize: 14,
-    fontFamily: 'Inter_400Regular',
-    maxHeight: 100,
+    lineHeight: 21,
   },
-  sendBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  userBubbleText: {
+    fontFamily: 'Inter_700Bold',
+  },
+  footer: {
+    paddingTop: 8,
+    paddingHorizontal: 27,
+  },
+  suggestions: {
+    gap: 8,
+    paddingBottom: 14,
+  },
+  suggestionChip: {
+    height: 30,
+    paddingHorizontal: 13,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: UI.greenSoft,
+  },
+  suggestionText: {
+    maxWidth: 232,
+    color: UI.green,
+    fontFamily: 'Inter_900Black',
+    fontSize: 12,
+  },
+  inputRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  inputWrap: {
+    flex: 1,
+    height: 44,
+    borderRadius: 10,
+    justifyContent: 'center',
+    backgroundColor: UI.white,
+    borderWidth: 1,
+    borderColor: UI.line,
+    paddingHorizontal: 13,
+  },
+  input: {
+    height: 39,
+    padding: 0,
+    color: UI.ink,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 14,
+  },
+  sendButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: UI.green,
+  },
+  sendButtonDisabled: {
+    opacity: 0.55,
+  },
 });

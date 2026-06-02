@@ -22,15 +22,16 @@ export interface TripPlan {
 interface Props {
   plan: TripPlan;
   onSave?: () => void;
+  saveLabel?: string;
 }
 
-export function TripPlanCard({ plan, onSave }: Props) {
+export function TripPlanCard({ plan, onSave, saveLabel = 'Sauvegarder ce plan' }: Props) {
   const colors = useColors();
   const [expanded, setExpanded] = useState(plan.rank === 1);
   const scoreColor = getScoreColor(plan.score);
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: plan.rank === 1 ? scoreColor + '55' : colors.border }]}>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: plan.rank === 1 ? scoreColor + '66' : colors.border }]}>
       <TouchableOpacity onPress={() => setExpanded((v) => !v)} activeOpacity={0.8}>
         <View style={styles.header}>
           <View style={[styles.rankBadge, { backgroundColor: scoreColor }]}>
@@ -97,7 +98,7 @@ export function TripPlanCard({ plan, onSave }: Props) {
               activeOpacity={0.8}
             >
               <Feather name="bookmark" size={16} color={colors.primaryForeground} />
-              <Text style={[styles.saveBtnText, { color: colors.primaryForeground }]}>Sauvegarder ce plan</Text>
+              <Text style={[styles.saveBtnText, { color: colors.primaryForeground }]}>{saveLabel}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -125,7 +126,7 @@ function InfoRow({ icon, label, value, colors }: {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1.5,
     marginBottom: 12,
@@ -151,8 +152,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
+    fontSize: 16,
+    fontFamily: 'Inter_900Black',
   },
   window: {
     fontSize: 12,
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   },
   score: {
     fontSize: 22,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'Inter_900Black',
   },
   scoreLabel: {
     fontSize: 11,

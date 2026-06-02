@@ -1,81 +1,98 @@
-import { BlurView } from "expo-blur";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
-import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
+import { BlurView } from "expo-blur";
+import { Tabs } from "expo-router";
 import React from "react";
-import { Platform, StyleSheet, View, useColorScheme } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { useColors } from "@/hooks/useColors";
+type TabIconName = React.ComponentProps<typeof Feather>["name"];
 
-function NativeTabLayout() {
+const TAB = {
+  green: "#18C486",
+  inkMuted: "#A3ADA8",
+  white: "rgba(255,255,255,0.92)",
+  shadow: "#B8C8C0",
+};
+
+function TabIcon({
+  name,
+  color,
+  focused,
+  center,
+}: {
+  name: TabIconName;
+  color: string;
+  focused: boolean;
+  center?: boolean;
+}) {
+  if (center) {
+    return (
+      <View style={styles.centerButton}>
+        <Feather name="maximize" size={25} color="#041C14" />
+      </View>
+    );
+  }
   return (
-    <NativeTabs>
-      <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "house", selected: "house.fill" }} />
-        <Label>Accueil</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="carte">
-        <Icon sf={{ default: "map", selected: "map.fill" }} />
-        <Label>Carte</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="coach">
-        <Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} />
-        <Label>Coach</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="journal">
-        <Icon sf={{ default: "book.closed", selected: "book.closed.fill" }} />
-        <Label>Journal</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
-        <Label>Profil</Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <View style={styles.iconWrap}>
+      <Feather name={name} size={21} color={focused ? TAB.green : color} />
+    </View>
   );
 }
 
-function ClassicTabLayout() {
-  const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const isIOS = Platform.OS === "ios";
+function TabLabel({
+  label,
+  focused,
+}: {
+  label: string;
+  focused: boolean;
+}) {
+  return (
+    <Text style={[styles.label, { color: focused ? TAB.green : TAB.inkMuted }]}>
+      {label}
+    </Text>
+  );
+}
+
+export default function TabLayout() {
   const isWeb = Platform.OS === "web";
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
+        tabBarActiveTintColor: TAB.green,
+        tabBarInactiveTintColor: TAB.inkMuted,
+        tabBarShowLabel: true,
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.background,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          elevation: 0,
-          ...(isWeb ? { height: 84 } : {}),
+          left: 22,
+          right: 22,
+          bottom: isWeb ? 16 : 14,
+          height: 58,
+          borderRadius: 23,
+          overflow: "visible",
+          borderTopWidth: 0,
+          backgroundColor: "transparent",
+          ...Platform.select({
+            ios: {
+              shadowColor: TAB.shadow,
+              shadowOpacity: 0.5,
+              shadowRadius: 18,
+              shadowOffset: { width: 0, height: 7 },
+            },
+            android: { elevation: 18 },
+            default: {},
+          }),
+          paddingTop: 5,
+          paddingBottom: 5,
         },
-        tabBarBackground: () =>
-          isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : isWeb ? (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: colors.background },
-              ]}
-            />
-          ) : null,
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontFamily: "Inter_500Medium",
-          marginBottom: isWeb ? 0 : 2,
+        tabBarBackground: () => (
+          <BlurView intensity={92} tint="light" style={styles.tabBackground}>
+            <View style={styles.tabBackgroundOverlay} />
+          </BlurView>
+        ),
+        tabBarItemStyle: {
+          height: 50,
+          paddingVertical: 2,
         },
       }}
     >
@@ -83,81 +100,106 @@ function ClassicTabLayout() {
         name="index"
         options={{
           title: "Accueil",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="house" tintColor={color} size={22} />
-            ) : (
-              <Feather name="home" size={20} color={color} />
-            ),
+          tabBarLabel: ({ focused }) => <TabLabel label="Accueil" focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="home" color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="carte"
         options={{
           title: "Carte",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="map" tintColor={color} size={22} />
-            ) : (
-              <Feather name="map" size={20} color={color} />
-            ),
+          tabBarLabel: ({ focused }) => <TabLabel label="Carte" focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="map" color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
-        name="coach"
+        name="scanner"
         options={{
-          title: "Coach IA",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="bubble.left" tintColor={color} size={22} />
-            ) : (
-              <Feather name="message-circle" size={20} color={color} />
-            ),
+          title: "Scanner",
+          tabBarLabel: () => null,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="maximize" color={color} focused={focused} center />,
         }}
       />
       <Tabs.Screen
         name="journal"
         options={{
           title: "Journal",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="book.closed" tintColor={color} size={22} />
-            ) : (
-              <Feather name="book" size={20} color={color} />
-            ),
+          tabBarLabel: ({ focused }) => <TabLabel label="Journal" focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="square" color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="planner"
         options={{
           title: "Planifier",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="calendar" tintColor={color} size={22} />
-            ) : (
-              <Feather name="calendar" size={20} color={color} />
-            ),
+          href: null,
+          tabBarLabel: ({ focused }) => <TabLabel label="Planifier" focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="calendar" color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profil",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="person.circle" tintColor={color} size={22} />
-            ) : (
-              <Feather name="user" size={20} color={color} />
-            ),
+          tabBarLabel: ({ focused }) => <TabLabel label="Profil" focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="user" color={color} focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="coach"
+        options={{
+          title: "Coach",
+          href: null,
+          tabBarStyle: { display: "none" },
+          tabBarLabel: ({ focused }) => <TabLabel label="Coach" focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name="message-circle" color={color} focused={focused} />,
         }}
       />
     </Tabs>
   );
 }
 
-export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
-  }
-  return <ClassicTabLayout />;
-}
+const styles = StyleSheet.create({
+  tabBackground: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 23,
+    overflow: "hidden",
+  },
+  tabBackgroundOverlay: {
+    flex: 1,
+    backgroundColor: TAB.white,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: "rgba(228,235,231,0.78)",
+  },
+  iconWrap: {
+    width: 32,
+    height: 23,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: {
+    fontFamily: "Inter_900Black",
+    fontSize: 10,
+    lineHeight: 12,
+    marginTop: -2,
+  },
+  centerButton: {
+    width: 58,
+    height: 58,
+    borderRadius: 20,
+    backgroundColor: TAB.green,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: -25,
+    ...Platform.select({
+      ios: {
+        shadowColor: TAB.green,
+        shadowOpacity: 0.35,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 7 },
+      },
+      android: { elevation: 18 },
+    }),
+  },
+});

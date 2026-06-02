@@ -2,21 +2,22 @@ openapi: 3.1.0
 info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 0.2.0
+  description: BitePilot AI API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: coach
+  - name: fish
+  - name: map
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +25,472 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /coach:
+    post:
+      operationId: coachChat
+      tags: [coach]
+      summary: Ask the fishing coach
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoachChatRequest"
+      responses:
+        "200":
+          description: Coach answer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answer]
+                properties:
+                  answer:
+                    type: string
+
+  /coach/trip-plan:
+    post:
+      operationId: coachTripPlan
+      tags: [coach]
+      summary: Generate three fishing trip plans
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripPlanRequest"
+      responses:
+        "200":
+          description: Generated plans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plans]
+                properties:
+                  plans:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TripPlan"
+
+  /coach/scan-fish:
+    post:
+      operationId: coachScanFish
+      tags: [coach]
+      summary: Legacy fish scan endpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImageBase64Request"
+      responses:
+        "200":
+          description: Scan result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyScanResult"
+
+  /fish/identify:
+    post:
+      operationId: fishIdentify
+      tags: [fish]
+      summary: Identify fish from an image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ImageBase64Request"
+                - type: object
+                  properties:
+                    knownUserSpeciesKeys:
+                      type: array
+                      items:
+                        type: string
+                    lat:
+                      type: number
+                    lng:
+                      type: number
+                    waterKind:
+                      type: string
+                    countryCode:
+                      type: string
+      responses:
+        "200":
+          description: Identification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FishIdentification"
+
+  /fish/species-nearby:
+    get:
+      operationId: fishSpeciesNearby
+      tags: [fish]
+      summary: Nearby fish species from occurrence providers
+      parameters:
+        - $ref: "#/components/parameters/Latitude"
+        - $ref: "#/components/parameters/Longitude"
+        - name: radiusKm
+          in: query
+          schema:
+            type: number
+            minimum: 1
+            maximum: 50
+            default: 30
+        - name: waterKind
+          in: query
+          schema:
+            type: string
+        - name: marine
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 80
+            default: 24
+      responses:
+        "200":
+          description: Nearby species
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [species, cached]
+                properties:
+                  species:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/NearbyFishSpecies"
+                  cached:
+                    type: boolean
+
+  /fish/species/{speciesKey}:
+    get:
+      operationId: fishSpeciesDetail
+      tags: [fish]
+      summary: Lightweight species detail lookup
+      parameters:
+        - name: speciesKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Species detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [speciesKey, provider, sourceLineage]
+                properties:
+                  speciesKey:
+                    type: string
+                  provider:
+                    type: string
+                  sourceLineage:
+                    type: array
+                    items:
+                      type: string
+
+  /map/water-cells:
+    get:
+      operationId: mapWaterCells
+      tags: [map]
+      summary: Precise water cells around a coordinate
+      parameters:
+        - $ref: "#/components/parameters/Latitude"
+        - $ref: "#/components/parameters/Longitude"
+        - name: radiusKm
+          in: query
+          schema:
+            type: number
+            minimum: 1
+            maximum: 50
+            default: 30
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 300
+            default: 120
+      responses:
+        "200":
+          description: Water cells
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cells, cached]
+                properties:
+                  cells:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WaterCell"
+                  cached:
+                    type: boolean
+
 components:
+  parameters:
+    Latitude:
+      name: lat
+      in: query
+      required: true
+      schema:
+        type: number
+        minimum: -90
+        maximum: 90
+    Longitude:
+      name: lng
+      in: query
+      required: true
+      schema:
+        type: number
+        minimum: -180
+        maximum: 180
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    CoachChatRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        profile:
+          type: object
+          additionalProperties: true
+        weatherContext:
+          type: object
+          additionalProperties: true
+        conversationHistory:
+          type: array
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              content:
+                type: string
+
+    TripPlanRequest:
+      type: object
+      required: [profile, tripRequest]
+      properties:
+        profile:
+          type: object
+          additionalProperties: true
+        weatherContext:
+          type: object
+          additionalProperties: true
+        biteScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        tripRequest:
+          type: object
+          required: [date, durationHours, species, mode]
+          properties:
+            date:
+              type: string
+              format: date
+            durationHours:
+              type: integer
+              minimum: 1
+            species:
+              type: array
+              items:
+                type: string
+            mode:
+              type: string
+
+    TripPlan:
+      type: object
+      required: [rank, title, score, confidence, bestWindow, targetSpecies, zoneType, tactic, fallback, checklist, warnings, why]
+      properties:
+        rank:
+          type: integer
+        title:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        confidence:
+          type: string
+        bestWindow:
+          type: string
+        targetSpecies:
+          type: array
+          items:
+            type: string
+        zoneType:
+          type: string
+        tactic:
+          type: string
+        fallback:
+          type: string
+        checklist:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        why:
+          type: array
+          items:
+            type: string
+
+    ImageBase64Request:
+      type: object
+      required: [imageBase64]
+      properties:
+        imageBase64:
+          type: string
+
+    LegacyScanResult:
+      type: object
+      properties:
+        species:
+          type: string
+        speciesId:
+          type: string
+        estimatedLengthCm:
+          type: number
+        estimatedWeightKg:
+          type: number
+        confidence:
+          type: string
+          enum: [high, medium, low]
+        description:
+          type: string
+        legalNote:
+          type: string
+
+    FishIdentification:
+      type: object
+      required: [identified, commonNames, habitats, sourceLineage, warnings]
+      properties:
+        identified:
+          type: boolean
+        speciesKey:
+          type: string
+        scientificName:
+          type: string
+        displayName:
+          type: string
+        commonNames:
+          type: array
+          items:
+            type: string
+        confidence:
+          type: string
+          enum: [high, medium, low]
+        estimatedLengthCm:
+          type: number
+        estimatedWeightKg:
+          type: number
+        rarityTier:
+          type: string
+        rarityScore:
+          type: number
+        isNewForUser:
+          type: boolean
+        habitats:
+          type: array
+          items:
+            type: string
+        legalNote:
+          type: string
+        description:
+          type: string
+        sourceLineage:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+
+    NearbyFishSpecies:
+      type: object
+      required: [speciesKey, scientificName, displayName, sourceLineage]
+      properties:
+        speciesKey:
+          type: string
+        provider:
+          type: string
+        scientificName:
+          type: string
+        canonicalName:
+          type: string
+        commonNames:
+          type: array
+          items:
+            type: string
+        displayName:
+          type: string
+        habitats:
+          type: array
+          items:
+            type: string
+        observationCount:
+          type: integer
+        confidence:
+          type: number
+        sourceLineage:
+          type: array
+          items:
+            type: string
+
+    WaterCell:
+      type: object
+      required: [id, name, center, geometry, waterKind, areaM2, source]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        center:
+          $ref: "#/components/schemas/Coordinate"
+        geometry:
+          type: object
+          additionalProperties: true
+        waterKind:
+          type: string
+        areaM2:
+          type: number
+        source:
+          type: string
+        tags:
+          type: object
+          additionalProperties: true
+
+    Coordinate:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number

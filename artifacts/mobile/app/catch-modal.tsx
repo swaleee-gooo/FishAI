@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -21,8 +20,8 @@ import { useProfile } from '@/context/ProfileContext';
 import { useColors } from '@/hooks/useColors';
 import { SPECIES_LIST, SPECIES } from '@/constants/species';
 import { GEAR_ITEMS } from '@/constants/gear';
-
-const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN ?? 'localhost'}/api`;
+import { extensionFromContentType, extensionFromUri, uploadCapturePhoto } from '@/services/capturePhotoStorage';
+import { identifyFishImage, type FishIdentifyResult } from '@/services/fishIdentification';
 
 const LURE_COLORS = [
   'Naturel', 'Chartreuse', 'Blanc', 'Firetiger', 'Perch', 'Bleu', 'Noir', 'Rouge', 'UV', 'Ayu',
@@ -31,11 +30,66 @@ const LURE_COLORS = [
 interface ScanResult {
   species: string | null;
   speciesId: string | null;
+  speciesKey: string | null;
+  scientificName: string | null;
+  displayName: string | null;
   estimatedLengthCm: number | null;
   estimatedWeightKg: number | null;
   confidence: 'high' | 'medium' | 'low';
   description: string | null;
   legalNote: string | null;
+  rarityTier: FishIdentifyResult['rarityTier'];
+  sourceLineage: string[];
+}
+
+interface PendingPhotoUpload {
+  base64: string;
+  uri: string | null;
+  contentType: string | null;
+  extension: string | null;
+}
+
+function legacySpeciesId(result: FishIdentifyResult): string | null {
+  const haystack = [
+    result.speciesKey,
+    result.scientificName,
+    result.displayName,
+    ...result.commonNames,
+  ].filter(Boolean).join(' ').toLowerCase();
+
+  if (haystack.includes('brochet') || haystack.includes('esox lucius')) return 'brochet';
+  if (haystack.includes('perche') || haystack.includes('perca fluviatilis')) return 'perche';
+  if (haystack.includes('sandre') || haystack.includes('sander lucioperca')) return 'sandre';
+  if (haystack.includes('truite') || haystack.includes('salmo')) return 'truite';
+  return null;
+}
+
+function toScanResult(result: FishIdentifyResult): ScanResult {
+  return {
+    species: result.displayName,
+    speciesId: legacySpeciesId(result),
+    speciesKey: result.speciesKey,
+    scientificName: result.scientificName,
+    displayName: result.displayName,
+    estimatedLengthCm: result.estimatedLengthCm,
+    estimatedWeightKg: result.estimatedWeightKg,
+    confidence: result.confidence,
+    description: result.description,
+    legalNote: result.legalNote,
+    rarityTier: result.rarityTier,
+    sourceLineage: result.sourceLineage,
+  };
+}
+
+type ParsedMeasure = { ok: true; value: number | null } | { ok: false; error: string };
+
+function parseOptionalPositiveMeasure(raw: string, label: string): ParsedMeasure {
+  const clean = raw.trim().replace(',', '.');
+  if (!clean) return { ok: true, value: null };
+  const value = Number(clean);
+  if (!Number.isFinite(value)) return { ok: false, error: `${label} doit etre un nombre valide.` };
+  if (value <= 0) return { ok: false, error: `${label} doit etre superieur a 0 ou reste non renseigne.` };
+  return { ok: true, value };
 }
 
 function Chip({ label, selected, onPress, colors }: {
@@ -140,61 +194,20 @@ export default function CatchModal() {
 
   const [scanLoading, setScanLoading] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanError, setScanError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [pendingPhoto, setPendingPhoto] = useState<PendingPhotoUpload | null>(null);
 
   const handleOpenIntegratedScan = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push('/fish-scan');
   };
 
-  const handleScan = async () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission requise', "Autorisez l'acces a la camera pour scanner votre poisson.");
-      return;
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.5,
-      base64: true,
-      allowsEditing: false,
-    });
-
-    if (result.canceled || !result.assets[0]?.base64) return;
-
-    setScanLoading(true);
-    setScanResult(null);
-    try {
-      const res = await fetch(`${API_BASE}/coach/scan-fish`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: result.assets[0].base64 }),
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json() as ScanResult;
-      setScanResult(data);
-
-      if (data.speciesId && SPECIES[data.speciesId]) setSpecies(data.speciesId);
-      if (data.estimatedLengthCm) setLength(String(data.estimatedLengthCm));
-      if (data.estimatedWeightKg) setWeight(String(data.estimatedWeightKg));
-      if (data.description) setNotes(data.description);
-
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {
-      Alert.alert('Erreur', "Impossible d'analyser l'image. Reessayez avec une photo plus nette du poisson.");
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setScanLoading(false);
-    }
-  };
-
   const handleSaveFromGallery = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission requise', "Autorisez l'acces a la galerie.");
+      router.push('/gallery-permission');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -202,17 +215,29 @@ export default function CatchModal() {
       quality: 0.5,
       base64: true,
     });
-    if (result.canceled || !result.assets[0]?.base64) return;
+    if (result.canceled || !result.assets?.[0]?.base64) return;
+    const asset = result.assets[0];
+    const base64 = asset.base64;
+    if (!base64) return;
+    setPendingPhoto({
+      base64,
+      uri: asset.uri ?? null,
+      contentType: asset.mimeType ?? null,
+      extension: extensionFromContentType(asset.mimeType) ?? extensionFromUri(asset.uri),
+    });
     setScanLoading(true);
     setScanResult(null);
+    setScanError('');
+    setFormError('');
     try {
-      const res = await fetch(`${API_BASE}/coach/scan-fish`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: result.assets[0].base64 }),
+      const identification = await identifyFishImage({
+        imageBase64: base64,
+        lat: profile.lat ?? undefined,
+        lng: profile.lng ?? undefined,
+        knownUserSpeciesKeys: [],
       });
-      if (!res.ok) throw new Error();
-      const data = await res.json() as ScanResult;
+      const data = toScanResult(identification);
+      if (!identification.identified) throw new Error('not_identified');
       setScanResult(data);
       if (data.speciesId && SPECIES[data.speciesId]) setSpecies(data.speciesId);
       if (data.estimatedLengthCm) setLength(String(data.estimatedLengthCm));
@@ -220,47 +245,75 @@ export default function CatchModal() {
       if (data.description) setNotes(data.description);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      Alert.alert('Erreur', "Impossible d'analyser l'image.");
+      setScanError("Impossible d'analyser l'image. Essayez le scan integre avec un cadrage plus net.");
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setScanLoading(false);
     }
   };
 
   const handleSave = async () => {
+    const parsedLength = parseOptionalPositiveMeasure(length, 'La taille');
+    if (!parsedLength.ok) {
+      setFormError(parsedLength.error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+    const parsedWeight = parseOptionalPositiveMeasure(weight, 'Le poids');
+    if (!parsedWeight.ok) {
+      setFormError(parsedWeight.error);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
+    setFormError('');
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const savedAt = new Date().toISOString();
-    if (scanResult?.speciesId && scanResult.species) {
+    const photoUpload = pendingPhoto
+      ? await uploadCapturePhoto(profile, {
+          base64: pendingPhoto.base64,
+          localUri: pendingPhoto.uri,
+          contentType: pendingPhoto.contentType,
+          extension: pendingPhoto.extension,
+          capturedAt: savedAt,
+        })
+      : null;
+    const photoStoragePath = photoUpload?.ok ? photoUpload.storagePath : null;
+    const photoUri = pendingPhoto?.uri ?? null;
+
+    if (scanResult?.speciesKey && scanResult.scientificName && scanResult.displayName && scanResult.rarityTier) {
       await recordCapture({
-        speciesKey: `legacy:${scanResult.speciesId}`,
-        scientificName: scanResult.species,
-        displayName: scanResult.species,
-        rarityTier: 'common',
-        lengthCm: length ? parseFloat(length) : null,
-        weightKg: weight ? parseFloat(weight) : null,
+        speciesKey: scanResult.speciesKey,
+        scientificName: scanResult.scientificName,
+        displayName: scanResult.displayName,
+        rarityTier: scanResult.rarityTier,
+        lengthCm: parsedLength.value,
+        weightKg: parsedWeight.value,
         scanConfidence: scanResult.confidence,
-        photoUri: null,
+        photoUri: photoStoragePath ?? photoUri,
         capturedAt: savedAt,
-        sourceLineage: ['legacy:coach-scan'],
+        sourceLineage: scanResult.sourceLineage,
       });
     }
     await addCatch({
       species,
-      lengthCm: length ? parseFloat(length) : null,
-      weightKg: weight ? parseFloat(weight) : null,
+      lengthCm: parsedLength.value,
+      weightKg: parsedWeight.value,
       lure,
       lureColor,
       technique,
       locationName: profile.locationName,
       notes,
       scoreAtTime: null,
-      photoUri: null,
-      speciesKey: scanResult?.speciesId ? `legacy:${scanResult.speciesId}` : null,
-      scientificName: scanResult?.species ?? null,
-      displayName: scanResult?.species ?? null,
-      rarityTier: scanResult?.species ? 'common' : null,
+      photoUri,
+      photoStoragePath,
+      speciesKey: scanResult?.speciesKey ?? null,
+      scientificName: scanResult?.scientificName ?? null,
+      displayName: scanResult?.displayName ?? null,
+      rarityTier: scanResult?.rarityTier ?? null,
       scanConfidence: scanResult?.confidence ?? null,
-      scanProvider: scanResult ? 'legacy-coach-scan' : null,
-      identificationSourceLineage: scanResult ? ['legacy:coach-scan'] : [],
+      scanProvider: scanResult ? 'bitepilot-integrated-scan' : null,
+      identificationSourceLineage: scanResult?.sourceLineage ?? [],
     });
     await updateProfile({ catchCount: catches.length + 1 });
     router.back();
@@ -314,8 +367,9 @@ export default function CatchModal() {
               </TouchableOpacity>
             </View>
           ) : (
-            <ScanResultCard result={scanResult} colors={colors} onRescan={handleScan} />
+            <ScanResultCard result={scanResult} colors={colors} onRescan={handleOpenIntegratedScan} />
           )}
+          {scanError ? <Text style={[styles.scanError, { color: colors.destructive }]}>{scanError}</Text> : null}
         </View>
 
         <FormSection title="Espece" colors={colors}>
@@ -333,7 +387,10 @@ export default function CatchModal() {
               <TextInput
                 style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
                 value={length}
-                onChangeText={setLength}
+                onChangeText={(value) => {
+                  setLength(value);
+                  setFormError('');
+                }}
                 placeholder="Ex: 72"
                 placeholderTextColor={colors.mutedForeground}
                 keyboardType="decimal-pad"
@@ -344,7 +401,10 @@ export default function CatchModal() {
               <TextInput
                 style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
                 value={weight}
-                onChangeText={setWeight}
+                onChangeText={(value) => {
+                  setWeight(value);
+                  setFormError('');
+                }}
                 placeholder="Ex: 3.2"
                 placeholderTextColor={colors.mutedForeground}
                 keyboardType="decimal-pad"
@@ -352,6 +412,7 @@ export default function CatchModal() {
             </View>
           </View>
         </FormSection>
+        {formError ? <Text style={[styles.scanError, { color: colors.destructive }]}>{formError}</Text> : null}
 
         <FormSection title="Leurre utilise" colors={colors}>
           <View style={styles.chips}>
@@ -438,6 +499,7 @@ const styles = StyleSheet.create({
   scanBtnRow: { flexDirection: 'row', gap: 10 },
   scanBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 14, borderWidth: 1.5, paddingVertical: 16, borderStyle: 'dashed' },
   scanBtnText: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
+  scanError: { marginTop: 8, fontSize: 12, fontFamily: 'Inter_700Bold', lineHeight: 17 },
   galleryBtn: { width: 52, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   scanCard: { borderRadius: 14, padding: 14, borderWidth: 1.5, gap: 8 },
   scanCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

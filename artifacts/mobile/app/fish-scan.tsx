@@ -3,11 +3,15 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppBackground, PrimaryButton, SecondaryButton } from "@/components/PremiumUI";
 import { useCollection } from "@/context/CollectionContext";
+import { useJournal } from "@/context/JournalContext";
+import { useProfile } from "@/context/ProfileContext";
 import { useColors } from "@/hooks/useColors";
+import { uploadCapturePhoto } from "@/services/capturePhotoStorage";
 import { identifyFishImage, type FishIdentifyResult } from "@/services/fishIdentification";
 
 type CameraRef = React.ElementRef<typeof CameraView>;
@@ -19,11 +23,16 @@ export default function FishScanScreen() {
   const cameraRef = useRef<CameraRef | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const { entries, recordCapture } = useCollection();
+  const { addCatch } = useJournal();
+  const { profile, updateProfile } = useProfile();
   const [torch, setTorch] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoStoragePath, setPhotoStoragePath] = useState<string | null>(null);
   const [result, setResult] = useState<FishIdentifyResult | null>(null);
+  const [journalSaved, setJournalSaved] = useState(false);
+  const [error, setError] = useState("");
 
   const topPad = Platform.OS === "web" ? 28 : insets.top;
 
@@ -31,21 +40,35 @@ export default function FishScanScreen() {
     if (!cameraRef.current || capturing || analyzing) return;
     setCapturing(true);
     setResult(null);
+    setJournalSaved(false);
+    setError("");
     try {
       const photo = await cameraRef.current.takePictureAsync({ base64: true, quality: 0.62, skipProcessing: false });
       if (!photo?.base64) {
-        Alert.alert("Scan impossible", "La camera n'a pas retourne d'image analysable.");
+        setError("Scan impossible. La camera n'a pas retourne d'image analysable.");
         return;
       }
 
       setPhotoUri(photo.uri);
+      setPhotoStoragePath(null);
       setAnalyzing(true);
       const identification = await identifyFishImage({
         imageBase64: photo.base64,
         knownUserSpeciesKeys: entries.map((entry) => entry.speciesKey),
       });
+      let remotePhotoPath: string | null = null;
 
       if (identification.identified && identification.speciesKey && identification.scientificName && identification.displayName && identification.rarityTier) {
+        const capturedAt = new Date().toISOString();
+        const uploadedPhoto = await uploadCapturePhoto(profile, {
+          base64: photo.base64,
+          localUri: photo.uri,
+          contentType: "image/jpeg",
+          extension: "jpg",
+          capturedAt,
+        });
+        remotePhotoPath = uploadedPhoto.ok ? uploadedPhoto.storagePath : null;
+        setPhotoStoragePath(remotePhotoPath);
         await recordCapture({
           speciesKey: identification.speciesKey,
           scientificName: identification.scientificName,
@@ -54,8 +77,8 @@ export default function FishScanScreen() {
           lengthCm: identification.estimatedLengthCm,
           weightKg: identification.estimatedWeightKg,
           scanConfidence: identification.confidence,
-          photoUri: photo.uri,
-          capturedAt: new Date().toISOString(),
+          photoUri: remotePhotoPath ?? photo.uri,
+          capturedAt,
           sourceLineage: identification.sourceLineage,
         });
       }
@@ -63,12 +86,40 @@ export default function FishScanScreen() {
       setResult(identification);
       void Haptics.notificationAsync(identification.identified ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
     } catch {
-      Alert.alert("Erreur", "Impossible de scanner ce poisson pour le moment.");
+      setError("Impossible de scanner ce poisson pour le moment.");
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setCapturing(false);
       setAnalyzing(false);
     }
+  };
+
+  const addResultToJournal = async () => {
+    if (!result?.identified) return;
+    const speciesValue = result.speciesKey ?? result.displayName ?? result.scientificName ?? "poisson";
+    await addCatch({
+      species: speciesValue,
+      lengthCm: result.estimatedLengthCm,
+      weightKg: result.estimatedWeightKg,
+      lure: "",
+      lureColor: "",
+      technique: "Scan BitePilot",
+      locationName: profile.locationName,
+      notes: result.description ?? "",
+      scoreAtTime: null,
+      photoUri,
+      photoStoragePath,
+      speciesKey: result.speciesKey,
+      scientificName: result.scientificName,
+      displayName: result.displayName,
+      rarityTier: result.rarityTier,
+      scanConfidence: result.confidence,
+      scanProvider: "bitepilot-integrated-scan",
+      identificationSourceLineage: result.sourceLineage,
+    });
+    await updateProfile({ catchCount: profile.catchCount + 1 });
+    setJournalSaved(true);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
   if (!permission) {
@@ -81,19 +132,15 @@ export default function FishScanScreen() {
 
   if (!permission.granted) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background, padding: 24 }]}>
+      <AppBackground style={[styles.center, { padding: 24 }]}>
         <Feather name="camera" size={38} color={colors.primary} />
         <Text style={[styles.permissionTitle, { color: colors.foreground }]}>Camera requise</Text>
         <Text style={[styles.permissionText, { color: colors.mutedForeground }]}>
           Autorisez la camera pour scanner une capture directement dans BitePilot.
         </Text>
-        <TouchableOpacity style={[styles.primaryButton, { backgroundColor: colors.primary }]} onPress={requestPermission}>
-          <Text style={[styles.primaryButtonText, { color: colors.primaryForeground }]}>Autoriser</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.back()} style={styles.secondaryButton}>
-          <Text style={[styles.secondaryButtonText, { color: colors.mutedForeground }]}>Fermer</Text>
-        </TouchableOpacity>
-      </View>
+        <PrimaryButton label="Autoriser" icon="camera" onPress={requestPermission} style={styles.permissionButton} />
+        <SecondaryButton label="Fermer" onPress={() => router.back()} style={styles.permissionButton} />
+      </AppBackground>
     );
   }
 
@@ -124,6 +171,32 @@ export default function FishScanScreen() {
             {result.rarityTier ? `Rarete ${result.rarityTier}` : "Aucune rarete sans identification fiable"} | Confiance {result.confidence}
           </Text>
           {result.description ? <Text style={styles.resultDescription}>{result.description}</Text> : null}
+          {result.identified ? (
+            <TouchableOpacity
+              activeOpacity={0.84}
+              onPress={() => void addResultToJournal()}
+              disabled={journalSaved}
+              style={[styles.journalButton, journalSaved && styles.journalButtonSaved]}
+            >
+              <Feather name={journalSaved ? "check-circle" : "book"} size={16} color="#06111D" />
+              <Text style={styles.journalButtonText}>{journalSaved ? "Ajoute au journal" : "Ajouter au journal"}</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.84}
+              onPress={() => router.push('/scan-unknown')}
+              style={styles.journalButton}
+            >
+              <Feather name="help-circle" size={16} color="#06111D" />
+              <Text style={styles.journalButtonText}>Aide cadrage</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : null}
+      {error ? (
+        <View style={styles.errorCard}>
+          <Feather name="alert-circle" size={16} color="#FF4D55" />
+          <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
       <View style={styles.bottomBar}>
@@ -142,6 +215,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14 },
   permissionTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
   permissionText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
+  permissionButton: { alignSelf: "stretch" },
   primaryButton: { borderRadius: 16, paddingHorizontal: 22, paddingVertical: 12 },
   primaryButtonText: { fontSize: 15, fontFamily: "Inter_700Bold" },
   secondaryButton: { padding: 10 },
@@ -160,6 +234,20 @@ const styles = StyleSheet.create({
   resultName: { color: "#fff", fontSize: 22, fontFamily: "Inter_700Bold" },
   resultMeta: { color: "rgba(255,255,255,0.78)", fontSize: 13, fontFamily: "Inter_600SemiBold" },
   resultDescription: { color: "rgba(255,255,255,0.7)", fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
+  errorCard: { position: "absolute", left: 18, right: 18, bottom: 126, borderRadius: 16, backgroundColor: "rgba(80,14,22,0.92)", padding: 13, flexDirection: "row", alignItems: "flex-start", gap: 9 },
+  errorText: { flex: 1, color: "#fff", fontSize: 12, lineHeight: 17, fontFamily: "Inter_700Bold" },
+  journalButton: {
+    marginTop: 8,
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: "#28E6D2",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  journalButtonSaved: { backgroundColor: "#23D18B" },
+  journalButtonText: { color: "#06111D", fontSize: 14, fontFamily: "Inter_900Black" },
   bottomBar: { position: "absolute", left: 0, right: 0, bottom: 28, alignItems: "center", gap: 10 },
   captureButton: { width: 78, height: 78, borderRadius: 39, backgroundColor: "rgba(255,255,255,0.22)", alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "#fff" },
   captureButtonDisabled: { opacity: 0.45 },

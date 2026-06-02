@@ -1,24 +1,20 @@
-import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useProfile } from '@/context/ProfileContext';
-import { useColors } from '@/hooks/useColors';
-import { SPECIES_LIST } from '@/constants/species';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppBackground, GlassPanel, Pill, PrimaryButton, SectionLabel, StatusBanner } from '@/components/PremiumUI';
+import { TripPlan, TripPlanCard } from '@/components/TripPlanCard';
 import { FISHING_MODES } from '@/constants/gear';
-import { fetchWeather, getCurrentSeason } from '@/services/weather';
+import { SPECIES_LIST } from '@/constants/species';
+import { useProfile } from '@/context/ProfileContext';
+import { apiBaseUrl } from '@/services/apiBaseUrl';
+import { useColors } from '@/hooks/useColors';
 import { computeBiteScore } from '@/services/scoring';
-import { TripPlanCard, TripPlan } from '@/components/TripPlanCard';
+import { saveTripPlan } from '@/services/savedTripPlans';
+import { fetchWeather, getCurrentSeason } from '@/services/weather';
 
 const DURATIONS = [
   { id: '1', label: '1h' },
@@ -28,55 +24,71 @@ const DURATIONS = [
   { id: '8', label: 'Journee' },
 ];
 
-function Chip({ label, selected, onPress, colors }: {
-  label: string; selected: boolean; onPress: () => void;
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <TouchableOpacity
-      onPress={() => { void Haptics.selectionAsync(); onPress(); }}
-      activeOpacity={0.8}
-      style={[styles.chip, { backgroundColor: selected ? colors.primary + '22' : colors.card, borderColor: selected ? colors.primary : colors.border }]}
-    >
-      {selected && <Feather name="check" size={12} color={colors.primary} />}
-      <Text style={[styles.chipText, { color: selected ? colors.primary : colors.foreground }]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
+const PLANNER_FALLBACK_CENTER = { lat: 46.603354, lng: 1.888334 };
 
-const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN ?? 'localhost'}/api`;
+function plannerErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'missing_species') return 'Choisissez au moins une espece ciblee pour generer un plan.';
+  if (message === 'missing_api_base_url') {
+    return 'API mobile non configuree. Definissez EXPO_PUBLIC_API_BASE_URL pour generer un plan.';
+  }
+  if (message === 'empty_plans') {
+    return "Le Planner n'a renvoye aucun plan. Ajustez les especes ou reessayez.";
+  }
+  if (message.includes('OPENAI_API_KEY')) {
+    return 'Planner IA indisponible: OPENAI_API_KEY manque cote API.';
+  }
+  if (message) return message;
+  return 'Impossible de generer le plan. Verifiez votre connexion puis reessayez.';
+}
 
 export default function PlannerScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { profile } = useProfile();
 
-  const [species, setSpecies] = useState<string[]>(profile.targetSpecies.slice(0, 2));
+  const [species, setSpecies] = useState<string[]>(profile.targetSpecies.slice(0, 3));
   const [mode, setMode] = useState(profile.fishingModes[0] ?? 'bord');
   const [duration, setDuration] = useState('3');
   const [dateStr, setDateStr] = useState(() => new Date().toISOString().split('T')[0]);
   const [plans, setPlans] = useState<TripPlan[]>([]);
   const [loading, setLoading] = useState(false);
+  const [savingPlanKey, setSavingPlanKey] = useState<string | null>(null);
   const [error, setError] = useState('');
 
+  const topPad = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+
   const toggleSpecies = (id: string) => {
-    setSpecies((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+    setError('');
+    setSpecies((values) => values.includes(id) ? values.filter((value) => value !== id) : [...values, id]);
   };
 
   const handleGenerate = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (species.length === 0) {
+      setPlans([]);
+      setError(plannerErrorMessage(new Error('missing_species')));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
     setLoading(true);
     setError('');
     setPlans([]);
     try {
-      const lat = profile.lat ?? 48.8566;
-      const lng = profile.lng ?? 2.3522;
-      const weather = await fetchWeather(lat, lng, profile.locationName);
+      const hasPreciseLocation = profile.lat !== null && profile.lng !== null;
+      const lat = profile.lat ?? PLANNER_FALLBACK_CENTER.lat;
+      const lng = profile.lng ?? PLANNER_FALLBACK_CENTER.lng;
+      const weather = await fetchWeather(lat, lng, profile.locationName || 'Position actuelle');
       const biteScore = weather
-        ? computeBiteScore(weather, (species[0] ?? 'brochet') as any, !!profile.lat, profile.catchCount > 3)
+        ? computeBiteScore(weather, (species[0] ?? 'brochet') as any, hasPreciseLocation, profile.catchCount > 3)
         : null;
 
-      const res = await fetch(`${API_BASE}/coach/trip-plan`, {
+      const baseUrl = apiBaseUrl();
+      if (!baseUrl) throw new Error('missing_api_base_url');
+
+      const res = await fetch(`${baseUrl}/coach/trip-plan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -107,124 +119,166 @@ export default function PlannerScreen() {
         }),
       });
 
-      if (!res.ok) throw new Error('Erreur serveur');
-      const data = await res.json() as { plans: TripPlan[] };
-      setPlans(data.plans ?? []);
+      const data = await res.json().catch(() => ({})) as { plans?: TripPlan[]; error?: string };
+      if (!res.ok) throw new Error(data.error ?? 'server');
+      if (!Array.isArray(data.plans) || data.plans.length === 0) throw new Error('empty_plans');
+      setPlans(data.plans);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {
-      setError('Impossible de generer le plan. Verifiez votre connexion.');
+    } catch (generateError) {
+      setError(plannerErrorMessage(generateError));
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setLoading(false);
     }
   };
 
-  const topPad = Platform.OS === 'web' ? 67 : insets.top;
-  const bottomPad = Platform.OS === 'web' ? 34 : 0;
+  const handleSavePlan = async (plan: TripPlan) => {
+    const key = `${plan.rank}-${plan.title}`;
+    setSavingPlanKey(key);
+    try {
+      await saveTripPlan(profile, plan, {
+        planDate: dateStr,
+        durationHours: parseInt(duration, 10) || null,
+        mode,
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.push('/plan-saved');
+    } catch {
+      setError('Impossible de sauvegarder ce plan. Reessayez dans quelques secondes.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setSavingPlanKey(null);
+    }
+  };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[styles.content, { paddingTop: topPad + 8, paddingBottom: bottomPad + 100 }]}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={[styles.title, { color: colors.foreground }]}>Planifier une sortie</Text>
-      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-        L'IA genere 3 plans adaptes a vos conditions et votre profil.
-      </Text>
-
-      <FormSection title="Date" colors={colors}>
-        <TextInput
-          style={[styles.dateInput, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-          value={dateStr}
-          onChangeText={setDateStr}
-          placeholder="AAAA-MM-JJ"
-          placeholderTextColor={colors.mutedForeground}
-        />
-      </FormSection>
-
-      <FormSection title="Duree" colors={colors}>
-        <View style={styles.chips}>
-          {DURATIONS.map((d) => (
-            <Chip key={d.id} label={d.label} selected={duration === d.id} onPress={() => setDuration(d.id)} colors={colors} />
-          ))}
-        </View>
-      </FormSection>
-
-      <FormSection title="Especes cibles" colors={colors}>
-        <View style={styles.chips}>
-          {SPECIES_LIST.map((s) => (
-            <Chip key={s.id} label={s.nameFr} selected={species.includes(s.id)} onPress={() => toggleSpecies(s.id)} colors={colors} />
-          ))}
-        </View>
-      </FormSection>
-
-      <FormSection title="Mode de peche" colors={colors}>
-        <View style={styles.chips}>
-          {FISHING_MODES.map((m) => (
-            <Chip key={m.id} label={m.name} selected={mode === m.id} onPress={() => setMode(m.id)} colors={colors} />
-          ))}
-        </View>
-      </FormSection>
-
-      <TouchableOpacity
-        style={[styles.generateBtn, { backgroundColor: colors.primary, opacity: loading ? 0.7 : 1 }]}
-        onPress={handleGenerate}
-        disabled={loading || species.length === 0}
-        activeOpacity={0.8}
+    <AppBackground>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingTop: topPad + 12, paddingBottom: bottomPad + 104 }]}
       >
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: colors.foreground }]}>Planifier</Text>
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+            Generez 3 sorties adaptees a vos poissons, votre mode et les conditions.
+          </Text>
+        </View>
+
+        <GlassPanel style={styles.form}>
+          <FormBlock title="Date">
+            <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
+              <Feather name="calendar" size={17} color={colors.primary} />
+              <TextInput
+                value={dateStr}
+                onChangeText={setDateStr}
+                placeholder="AAAA-MM-JJ"
+                placeholderTextColor={colors.mutedForeground}
+                style={[styles.input, { color: colors.foreground }]}
+              />
+            </View>
+          </FormBlock>
+
+          <FormBlock title="Duree">
+            <View style={styles.pills}>
+              {DURATIONS.map((item) => (
+                <Pill key={item.id} label={item.label} selected={duration === item.id} onPress={() => setDuration(item.id)} />
+              ))}
+            </View>
+          </FormBlock>
+
+          <FormBlock title="Especes ciblees">
+            <View style={styles.pills}>
+              {SPECIES_LIST.map((item) => (
+                <Pill
+                  key={item.id}
+                  label={item.nameFr}
+                  selected={species.includes(item.id)}
+                  onPress={() => toggleSpecies(item.id)}
+                  tone="accent"
+                />
+              ))}
+            </View>
+          </FormBlock>
+
+          <FormBlock title="Mode de peche">
+            <View style={styles.pills}>
+              {FISHING_MODES.map((item) => (
+                <Pill key={item.id} label={item.name} selected={mode === item.id} onPress={() => setMode(item.id)} />
+              ))}
+            </View>
+          </FormBlock>
+
+          <PrimaryButton
+            label={loading ? 'Generation en cours...' : 'Generer mes plans'}
+            icon="zap"
+            onPress={handleGenerate}
+            loading={loading}
+            disabled={loading}
+          />
+        </GlassPanel>
+
+        {error ? <StatusBanner icon="alert-circle" tone="danger" body={error} /> : null}
+
         {loading ? (
-          <ActivityIndicator color={colors.primaryForeground} />
-        ) : (
-          <>
-            <Feather name="zap" size={18} color={colors.primaryForeground} />
-            <Text style={[styles.generateBtnText, { color: colors.primaryForeground }]}>Generer mes plans</Text>
-          </>
-        )}
-      </TouchableOpacity>
+          <GlassPanel style={styles.loadingPanel}>
+            <Text style={[styles.loadingTitle, { color: colors.foreground }]}>Generation de 3 plans adaptes...</Text>
+            <View style={styles.skeletonList}>
+              {[0, 1, 2].map((item) => (
+                <View key={item} style={[styles.skeleton, { backgroundColor: colors.secondary }]} />
+              ))}
+            </View>
+          </GlassPanel>
+        ) : null}
 
-      {error ? (
-        <View style={[styles.errorBox, { backgroundColor: colors.destructive + '18' }]}>
-          <Feather name="alert-circle" size={14} color={colors.destructive} />
-          <Text style={[styles.errorText, { color: colors.destructive }]}>{error}</Text>
-        </View>
-      ) : null}
+        {plans.length > 0 ? (
+          <View style={styles.plans}>
+            <SectionLabel>Mes plans</SectionLabel>
+            {plans.map((plan) => (
+              <TripPlanCard
+                key={`${plan.rank}-${plan.title}`}
+                plan={plan}
+                saveLabel={savingPlanKey === `${plan.rank}-${plan.title}` ? 'Sauvegarde...' : 'Sauvegarder ce plan'}
+                onSave={() => void handleSavePlan(plan)}
+              />
+            ))}
+          </View>
+        ) : null}
 
-      {plans.length > 0 && (
-        <View style={styles.plansSection}>
-          <Text style={[styles.plansSectionTitle, { color: colors.mutedForeground }]}>VOS 3 PLANS</Text>
-          {plans.map((plan) => (
-            <TripPlanCard key={plan.rank} plan={plan} />
-          ))}
-        </View>
-      )}
-    </ScrollView>
+        {!loading && plans.length === 0 && !error ? (
+          <TouchableOpacity activeOpacity={0.84} style={[styles.hintCard, { backgroundColor: colors.secondary, borderColor: colors.border }]} onPress={handleGenerate}>
+            <Feather name="compass" size={18} color={colors.primary} />
+            <Text style={[styles.hintText, { color: colors.foreground }]}>Lancez une generation pour obtenir vos meilleurs creneaux et zones.</Text>
+          </TouchableOpacity>
+        ) : null}
+      </ScrollView>
+    </AppBackground>
   );
 }
 
-function FormSection({ title, children, colors }: { title: string; children: React.ReactNode; colors: ReturnType<typeof useColors> }) {
+function FormBlock({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <View style={styles.formSection}>
-      <Text style={[styles.formLabel, { color: colors.mutedForeground }]}>{title.toUpperCase()}</Text>
+    <View style={styles.formBlock}>
+      <SectionLabel muted>{title}</SectionLabel>
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16 },
-  title: { fontSize: 26, fontFamily: 'Inter_700Bold', marginBottom: 6 },
-  subtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 20, marginBottom: 24 },
-  formSection: { marginBottom: 20 },
-  formLabel: { fontSize: 11, fontFamily: 'Inter_600SemiBold', letterSpacing: 0.8, marginBottom: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1.5 },
-  chipText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
-  dateInput: { borderRadius: 12, borderWidth: 1.5, padding: 12, fontSize: 15, fontFamily: 'Inter_400Regular' },
-  generateBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16, marginBottom: 16 },
-  generateBtnText: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10, padding: 12, marginBottom: 12 },
-  errorText: { fontSize: 13, fontFamily: 'Inter_500Medium', flex: 1 },
-  plansSection: { gap: 4 },
-  plansSectionTitle: { fontSize: 11, fontFamily: 'Inter_600SemiBold', letterSpacing: 0.8, marginBottom: 8 },
+  content: { paddingHorizontal: 16, gap: 16 },
+  header: { gap: 5 },
+  title: { fontFamily: 'Inter_900Black', fontSize: 28 },
+  subtitle: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 19 },
+  form: { gap: 18 },
+  formBlock: { gap: 10 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  inputWrap: { minHeight: 52, borderWidth: 1, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12 },
+  input: { flex: 1, fontFamily: 'Inter_700Bold', fontSize: 14, paddingVertical: 10 },
+  loadingPanel: { gap: 12 },
+  loadingTitle: { fontFamily: 'Inter_800ExtraBold', fontSize: 15 },
+  skeletonList: { gap: 10 },
+  skeleton: { height: 54, borderRadius: 14 },
+  plans: { gap: 10 },
+  hintCard: { borderWidth: 1, borderRadius: 18, padding: 15, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  hintText: { flex: 1, fontFamily: 'Inter_700Bold', fontSize: 13, lineHeight: 18 },
 });

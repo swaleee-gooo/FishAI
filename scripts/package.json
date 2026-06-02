@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
+    "test": "node ../scripts/run-package-tests.cjs src",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

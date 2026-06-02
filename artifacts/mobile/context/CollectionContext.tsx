@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { type CollectionCaptureInput, type CollectionEntry, upsertCollectionCapture } from "@/services/fishCollection";
+import { useProfile } from "@/context/ProfileContext";
+import { canSyncRemote, fetchRemoteCollection, syncRemoteCollectionEntry } from "@/services/userDataSync";
 
 const STORAGE_KEY = "@bitepilot_collection_v1";
 
@@ -32,6 +34,7 @@ const rarityRank = {
 };
 
 export function CollectionProvider({ children }: { children: React.ReactNode }) {
+  const { profile, isLoaded: isProfileLoaded } = useProfile();
   const [entries, setEntries] = useState<CollectionEntry[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -48,13 +51,36 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!isLoaded || !isProfileLoaded || !canSyncRemote(profile)) return;
+    let cancelled = false;
+    fetchRemoteCollection(profile)
+      .then((remoteEntries) => {
+        if (cancelled) return;
+        setEntries((prev) => {
+          const bySpecies = new Map<string, CollectionEntry>();
+          for (const entry of prev) bySpecies.set(entry.speciesKey, entry);
+          for (const entry of remoteEntries) bySpecies.set(entry.speciesKey, entry);
+          const next = [...bySpecies.values()].sort((a, b) =>
+            new Date(b.lastCapturedAt).getTime() - new Date(a.lastCapturedAt).getTime()
+          );
+          persist(next);
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isProfileLoaded, persist, profile.authProvider, profile.authSessionToken, profile.authUserId]);
+
   const recordCapture = useCallback(async (input: CollectionCaptureInput) => {
-    setEntries((prev) => {
-      const next = upsertCollectionCapture(prev, input);
-      persist(next);
-      return next;
-    });
-  }, [persist]);
+    const next = upsertCollectionCapture(entries, input);
+    const saved = next.find((entry) => entry.speciesKey === input.speciesKey) ?? null;
+    setEntries(next);
+    persist(next);
+    if (saved) syncRemoteCollectionEntry(profile, saved).catch(() => {});
+  }, [entries, persist, profile]);
 
   const value = useMemo<CollectionContextType>(() => {
     const rarestEntry = entries.reduce<CollectionEntry | null>((best, entry) => {

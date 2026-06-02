@@ -1,3 +1,5 @@
+declare const process: { env: Record<string, string | undefined> };
+
 import { fetchBackendWaterCells } from "./fishingMapApi";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -5,6 +7,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 async function main() {
+  process.env.EXPO_PUBLIC_API_BASE_URL = "https://api.example.test/api";
   const fakeFetch = async (input: string | URL | Request) => {
     const url = String(input);
     assert(url.includes("/api/map/water-cells"), "client should call backend map endpoint");
@@ -49,6 +52,18 @@ async function main() {
   });
 
   assert(fallbackCells.length === 0, "backend errors should return empty cells for local fallback");
+
+  delete process.env.EXPO_PUBLIC_API_BASE_URL;
+  delete process.env.EXPO_PUBLIC_DOMAIN;
+  const noEnvCells = await fetchBackendWaterCells({
+    center: { lat: 43.407, lng: 5.055 },
+    radiusKm: 30,
+    fetchImpl: (async () => {
+      throw new Error("local backend should be skipped when no public API is configured");
+    }) as typeof fetch,
+  });
+
+  assert(noEnvCells.length === 0, "missing production API config should skip backend and use OSM fallback");
 }
 
 void main();

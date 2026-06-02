@@ -39,8 +39,7 @@ export function ScoreRing({ score, size = 160, species, confidence }: Props) {
           fill="none"
           strokeDasharray={`${progress} ${circumference - progress}`}
           strokeLinecap="round"
-          rotation="-90"
-          origin={`${size / 2}, ${size / 2}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
       <View style={styles.inner}>

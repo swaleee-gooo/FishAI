@@ -15,8 +15,8 @@ export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: Pro
   const colors = useColors();
   return (
     <View style={styles.container}>
-      <View style={[styles.iconWrap, { backgroundColor: colors.muted }]}>
-        <Feather name={icon} size={32} color={colors.mutedForeground} />
+      <View style={[styles.iconWrap, { backgroundColor: colors.primary + '12', borderColor: colors.primary + '33' }]}>
+        <Feather name={icon} size={32} color={colors.primary} />
       </View>
       <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
       {subtitle && <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{subtitle}</Text>}
@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+    borderWidth: 1,
   },
   title: {
     fontSize: 18,

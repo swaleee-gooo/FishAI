@@ -89,7 +89,7 @@ function confidenceLevel(hasLocation: boolean, hasHistory: boolean): 'low' | 'me
   let conf = 100;
   if (!hasLocation) conf -= 15;
   if (!hasHistory) conf -= 15;
-  conf -= 12; // no local catch data in MVP
+    conf -= 12; // local catch history improves confidence once available
   if (conf >= 80) return 'high';
   if (conf >= 60) return 'medium_high';
   if (conf >= 40) return 'medium';

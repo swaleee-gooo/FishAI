@@ -1,5 +1,4 @@
-declare const process: { env?: Record<string, string | undefined> } | undefined;
-
+import { apiBaseUrl } from "./apiBaseUrl";
 import type { FishConfidence, RarityTier, SpeciesEvidence } from "./speciesCatalog";
 
 export interface LatLng {
@@ -63,19 +62,6 @@ interface NearbyParams {
   fetchImpl?: typeof fetch;
 }
 
-function envValue(name: string): string | undefined {
-  if (typeof process === "undefined") return undefined;
-  return process.env?.[name];
-}
-
-function apiBaseUrl(): string {
-  const explicit = envValue("EXPO_PUBLIC_API_BASE_URL");
-  if (explicit) return explicit.replace(/\/+$/, "");
-  const domain = envValue("EXPO_PUBLIC_DOMAIN") ?? "localhost";
-  const origin = domain.startsWith("http://") || domain.startsWith("https://") ? domain : `https://${domain}`;
-  return `${origin.replace(/\/+$/, "")}/api`;
-}
-
 function normalizeConfidence(value: unknown): FishConfidence {
   return value === "high" || value === "medium" || value === "low" ? value : "low";
 }
@@ -109,8 +95,16 @@ function normalizeIdentify(data: Partial<FishIdentifyResult>): FishIdentifyResul
 
 export async function identifyFishImage(params: IdentifyParams): Promise<FishIdentifyResult> {
   const fetchImpl = params.fetchImpl ?? fetch;
+  const baseUrl = apiBaseUrl();
+  if (!baseUrl) {
+    return normalizeIdentify({
+      identified: false,
+      confidence: "low",
+      warnings: ["Identification IA indisponible. Vous pouvez enregistrer la capture manuellement."],
+    });
+  }
   try {
-    const res = await fetchImpl(`${apiBaseUrl()}/fish/identify`, {
+    const res = await fetchImpl(`${baseUrl}/fish/identify`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -135,6 +129,8 @@ export async function identifyFishImage(params: IdentifyParams): Promise<FishIde
 
 export async function fetchNearbyExpectedSpecies(params: NearbyParams): Promise<ExpectedFishSpecies[]> {
   const fetchImpl = params.fetchImpl ?? fetch;
+  const baseUrl = apiBaseUrl();
+  if (!baseUrl) return [];
   const query = new URLSearchParams({
     lat: String(params.center.lat),
     lng: String(params.center.lng),
@@ -144,7 +140,7 @@ export async function fetchNearbyExpectedSpecies(params: NearbyParams): Promise<
     limit: "24",
   });
   try {
-    const res = await fetchImpl(`${apiBaseUrl()}/fish/species-nearby?${query.toString()}`, {
+    const res = await fetchImpl(`${baseUrl}/fish/species-nearby?${query.toString()}`, {
       headers: { accept: "application/json" },
     });
     if (!res.ok) return [];

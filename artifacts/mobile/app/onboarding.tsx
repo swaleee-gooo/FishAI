@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { Image as ExpoImage } from 'expo-image';
+import * as Haptics from 'expo-haptics';
+import * as Location from 'expo-location';
+import { useCameraPermissions } from 'expo-camera';
+import { useRouter } from 'expo-router';
+import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Platform,
   ScrollView,
   StyleSheet,
@@ -8,56 +15,32 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+
+import {
+  AppBackground,
+  BrandMark,
+  ChoiceRow,
+  GlassPanel,
+  Pill,
+  PrimaryButton,
+  ProgressSegments,
+  SecondaryButton,
+  StatusBanner,
+} from '@/components/PremiumUI';
+import { SPECIES_LIST } from '@/constants/species';
+import { EXPERIENCE_LEVELS, FISHING_MODES, FISHING_STYLES, GEAR_ITEMS } from '@/constants/gear';
 import { useProfile } from '@/context/ProfileContext';
 import { useColors } from '@/hooks/useColors';
-import { SPECIES_LIST } from '@/constants/species';
-import { GEAR_ITEMS, FISHING_MODES, EXPERIENCE_LEVELS, FISHING_STYLES } from '@/constants/gear';
 import { geocodeCity } from '@/services/weather';
 
-const TOTAL_STEPS = 7;
+type PermissionState = 'idle' | 'granted' | 'denied';
 
-function ProgressBar({ step, total, colors }: { step: number; total: number; colors: ReturnType<typeof useColors> }) {
-  return (
-    <View style={styles.progressRow}>
-      {Array.from({ length: total }).map((_, i) => (
-        <View
-          key={i}
-          style={[
-            styles.progressSegment,
-            { backgroundColor: i <= step ? colors.primary : colors.muted },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=80';
+const TOTAL_STEPS = 11;
 
-function SelectChip({ label, selected, onPress, colors }: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <TouchableOpacity
-      onPress={() => { void Haptics.selectionAsync(); onPress(); }}
-      activeOpacity={0.8}
-      style={[
-        styles.chip,
-        {
-          backgroundColor: selected ? colors.primary + '22' : colors.card,
-          borderColor: selected ? colors.primary : colors.border,
-        },
-      ]}
-    >
-      {selected && <Feather name="check" size={13} color={colors.primary} />}
-      <Text style={[styles.chipText, { color: selected ? colors.primary : colors.foreground }]}>{label}</Text>
-    </TouchableOpacity>
-  );
+function toggleValue(values: string[], id: string) {
+  return values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
 }
 
 export default function OnboardingScreen() {
@@ -65,342 +48,408 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { updateProfile } = useProfile();
+  const [, requestCameraPermission] = useCameraPermissions();
 
   const [step, setStep] = useState(0);
   const [fishingStyles, setFishingStyles] = useState<string[]>(['carnassier']);
   const [targetSpecies, setTargetSpecies] = useState<string[]>(['brochet', 'perche', 'sandre']);
-  const [level, setLevel] = useState('intermediaire');
+  const [level, setLevel] = useState<'debutant' | 'intermediaire' | 'avance'>('intermediaire');
   const [modes, setModes] = useState<string[]>(['bord']);
   const [gear, setGear] = useState<string[]>(['spinnerbait', 'shad_souple', 'jerkbait']);
-  const [cityName, setCityName] = useState('');
+  const [cityName, setCityName] = useState('Lyon, Rhone');
   const [privacy, setPrivacy] = useState<'private' | 'public'>('private');
+  const [locationPermission, setLocationPermission] = useState<PermissionState>('idle');
+  const [notificationPermission, setNotificationPermission] = useState<PermissionState>('idle');
+  const [cameraPermission, setCameraPermission] = useState<PermissionState>('idle');
+  const [saving, setSaving] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState('');
+  const [resolvedLocation, setResolvedLocation] = useState<{ lat: number; lng: number; label: string } | null>(null);
 
-  const toggle = (arr: string[], setArr: (v: string[]) => void, id: string) => {
-    setArr(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
-  };
+  const topPad = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
 
-  const handleNext = () => {
+  const goNext = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (step < TOTAL_STEPS - 1) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setStep((s) => s + 1);
-    } else {
-      handleFinish();
+      setStep((value) => value + 1);
+      return;
     }
+    void finish();
   };
 
-  const handleFinish = async () => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  const goBack = () => {
+    if (step === 0) return;
+    void Haptics.selectionAsync();
+    setStep((value) => value - 1);
+  };
+
+  const resolveCity = async () => {
+    if (!cityName.trim()) return null;
     setGeoLoading(true);
-    let lat = 48.8566;
-    let lng = 2.3522;
-    let locationName = cityName || 'France';
-    if (cityName.trim()) {
-      const geo = await geocodeCity(cityName.trim());
-      if (geo) {
-        lat = geo.lat;
-        lng = geo.lng;
-        locationName = `${geo.name}${geo.region ? ', ' + geo.region : ''}`;
-      } else {
-        setGeoError('Ville introuvable, position par defaut utilisee');
-      }
-    }
+    setGeoError('');
+    const geo = await geocodeCity(cityName.trim());
     setGeoLoading(false);
+    if (!geo) {
+      setGeoError('Ville introuvable. Vous pourrez modifier la zone depuis le profil.');
+      return null;
+    }
+    const location = {
+      lat: geo.lat,
+      lng: geo.lng,
+      label: `${geo.name}${geo.region ? ', ' + geo.region : ''}`,
+    };
+    setResolvedLocation(location);
+    return location;
+  };
+
+  const requestLocation = async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const result = await Location.requestForegroundPermissionsAsync();
+    if (result.status !== 'granted') {
+      setLocationPermission('denied');
+      return;
+    }
+    setLocationPermission('granted');
+    const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    setResolvedLocation({
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+      label: 'Position actuelle',
+    });
+  };
+
+  const requestCamera = async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const result = await requestCameraPermission();
+    setCameraPermission(result.granted ? 'granted' : 'denied');
+  };
+
+  const requestNotifications = async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setNotificationPermission('granted');
+    await updateProfile({
+      notificationBestWindows: true,
+      notificationWeather: true,
+      notificationReminders: true,
+      notificationCoach: true,
+    });
+  };
+
+  const finish = async () => {
+    setSaving(true);
+    const location = resolvedLocation ?? await resolveCity();
     await updateProfile({
       onboardingCompleted: true,
       fishingStyles,
       targetSpecies,
-      level: level as 'debutant' | 'intermediaire' | 'avance',
+      level,
       fishingModes: modes,
       gear,
-      locationName,
-      lat,
-      lng,
+      locationName: location?.label ?? (cityName.trim() || 'Position actuelle'),
+      lat: location?.lat ?? null,
+      lng: location?.lng ?? null,
       privacyDefault: privacy,
+      maxTravelKm: 30,
     });
+    setSaving(false);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.replace('/(tabs)');
   };
 
-  const renderStep = () => {
-    switch (step) {
-      case 0:
-        return (
-          <StepContainer title="Type de peche" subtitle="Choisissez votre pratique principale" colors={colors}>
-            {FISHING_STYLES.map((s) => (
-              <SelectChip
-                key={s.id}
-                label={s.name}
-                selected={fishingStyles.includes(s.id)}
-                onPress={() => toggle(fishingStyles, setFishingStyles, s.id)}
-                colors={colors}
+  const footerLabel = useMemo(() => {
+    if (saving) return 'Configuration...';
+    if (step === 0) return 'Commencer';
+    if (step === TOTAL_STEPS - 1) return 'Entrer dans BitePilot';
+    return 'Continuer';
+  }, [saving, step]);
+
+  return (
+    <AppBackground>
+      <View style={[styles.header, { paddingTop: topPad + 10 }]}>
+        <TouchableOpacity onPress={goBack} disabled={step === 0} style={styles.navButton}>
+          {step > 0 ? <Feather name="arrow-left" size={22} color={colors.foreground} /> : <View style={{ width: 22 }} />}
+        </TouchableOpacity>
+        <Text style={[styles.stepCounter, { color: colors.mutedForeground }]}>{step === 0 ? 'Intro' : `${step}/${TOTAL_STEPS - 1}`}</Text>
+        <View style={styles.navButton} />
+      </View>
+      <View style={styles.progressWrap}>
+        <ProgressSegments value={Math.max(0, step - 1)} total={TOTAL_STEPS - 1} />
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad + 108 }]}
+      >
+        {step === 0 ? <IntroStep colors={colors} /> : null}
+        {step === 1 ? (
+          <ChoiceStep title="Type de peche" subtitle="Quel type de peche pratiquez-vous le plus souvent ?">
+            {FISHING_STYLES.map((item) => (
+              <ChoiceRow
+                key={item.id}
+                title={item.name}
+                selected={fishingStyles.includes(item.id)}
+                onPress={() => setFishingStyles((values) => toggleValue(values, item.id))}
               />
             ))}
-          </StepContainer>
-        );
-      case 1:
-        return (
-          <StepContainer title="Especes ciblees" subtitle="Selectionnez les especes que vous recherchez" colors={colors}>
-            {SPECIES_LIST.map((s) => (
-              <SelectChip
-                key={s.id}
-                label={s.nameFr}
-                selected={targetSpecies.includes(s.id)}
-                onPress={() => toggle(targetSpecies, setTargetSpecies, s.id)}
-                colors={colors}
+          </ChoiceStep>
+        ) : null}
+        {step === 2 ? (
+          <ChoiceStep title="Especes ciblees" subtitle="Selectionnez toutes les especes qui vous interessent.">
+            <View style={styles.pillGrid}>
+              {SPECIES_LIST.map((item) => (
+                <Pill
+                  key={item.id}
+                  label={item.nameFr}
+                  selected={targetSpecies.includes(item.id)}
+                  onPress={() => setTargetSpecies((values) => toggleValue(values, item.id))}
+                />
+              ))}
+            </View>
+          </ChoiceStep>
+        ) : null}
+        {step === 3 ? (
+          <ChoiceStep title="Votre niveau" subtitle="Le coach et les plans seront adaptes a votre pratique.">
+            {EXPERIENCE_LEVELS.map((item) => (
+              <ChoiceRow
+                key={item.id}
+                title={item.name}
+                subtitle={item.description}
+                icon={item.id === 'debutant' ? 'compass' : item.id === 'avance' ? 'award' : 'target'}
+                selected={level === item.id}
+                onPress={() => setLevel(item.id as typeof level)}
               />
             ))}
-          </StepContainer>
-        );
-      case 2:
-        return (
-          <StepContainer title="Votre niveau" subtitle="Pour des recommandations adaptees" colors={colors}>
-            {EXPERIENCE_LEVELS.map((l) => (
-              <TouchableOpacity
-                key={l.id}
-                onPress={() => { setLevel(l.id); void Haptics.selectionAsync(); }}
-                activeOpacity={0.8}
-                style={[
-                  styles.levelCard,
-                  {
-                    backgroundColor: level === l.id ? colors.primary + '18' : colors.card,
-                    borderColor: level === l.id ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.levelName, { color: level === l.id ? colors.primary : colors.foreground }]}>
-                    {l.name}
-                  </Text>
-                  <Text style={[styles.levelDesc, { color: colors.mutedForeground }]}>{l.description}</Text>
-                </View>
-                {level === l.id && <Feather name="check-circle" size={20} color={colors.primary} />}
-              </TouchableOpacity>
-            ))}
-          </StepContainer>
-        );
-      case 3:
-        return (
-          <StepContainer title="Mode de peche" subtitle="Comment pecheriez-vous principalement ?" colors={colors}>
-            {FISHING_MODES.map((m) => (
-              <SelectChip
-                key={m.id}
-                label={m.name}
-                selected={modes.includes(m.id)}
-                onPress={() => toggle(modes, setModes, m.id)}
-                colors={colors}
+          </ChoiceStep>
+        ) : null}
+        {step === 4 ? (
+          <ChoiceStep title="Mode de peche" subtitle="Comment pechez-vous en general ?">
+            {FISHING_MODES.map((item) => (
+              <ChoiceRow
+                key={item.id}
+                title={item.name}
+                selected={modes.includes(item.id)}
+                onPress={() => setModes((values) => toggleValue(values, item.id))}
               />
             ))}
-          </StepContainer>
-        );
-      case 4:
-        return (
-          <StepContainer title="Votre equipement" subtitle="Leurres et techniques disponibles" colors={colors}>
-            {GEAR_ITEMS.filter((g) => g.category === 'lure').map((g) => (
-              <SelectChip
-                key={g.id}
-                label={g.name}
-                selected={gear.includes(g.id)}
-                onPress={() => toggle(gear, setGear, g.id)}
-                colors={colors}
-              />
-            ))}
-          </StepContainer>
-        );
-      case 5:
-        return (
-          <StepContainer title="Votre zone de peche" subtitle="Entrez votre ville ou departement" colors={colors}>
+          </ChoiceStep>
+        ) : null}
+        {step === 5 ? (
+          <ChoiceStep title="Equipement principal" subtitle="Choisissez les leurres que vous utilisez le plus.">
+            <View style={styles.pillGrid}>
+              {GEAR_ITEMS.filter((item) => item.category === 'lure').map((item) => (
+                <Pill
+                  key={item.id}
+                  label={item.name}
+                  selected={gear.includes(item.id)}
+                  onPress={() => setGear((values) => toggleValue(values, item.id))}
+                />
+              ))}
+            </View>
+          </ChoiceStep>
+        ) : null}
+        {step === 6 ? (
+          <ChoiceStep title="Zone de peche" subtitle="On s'en sert pour trouver les spots, la meteo et les poissons locaux.">
             <TextInput
-              style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
+              style={[styles.input, { backgroundColor: colors.input, borderColor: colors.border, color: colors.foreground }]}
               placeholder="Ex: Lyon, Rhone"
               placeholderTextColor={colors.mutedForeground}
               value={cityName}
-              onChangeText={(t) => { setCityName(t); setGeoError(''); }}
-              autoCapitalize="words"
+              onChangeText={(value) => {
+                setCityName(value);
+                setGeoError('');
+                setResolvedLocation(null);
+              }}
               returnKeyType="done"
+              onSubmitEditing={() => void resolveCity()}
             />
-            {geoError ? <Text style={[styles.geoError, { color: colors.scoreLow }]}>{geoError}</Text> : null}
-            <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-              Votre position exacte n'est jamais partagee. Vous pouvez aussi ignorer et utiliser la position par defaut.
-            </Text>
-          </StepContainer>
-        );
-      case 6:
-        return (
-          <StepContainer title="Confidentialite" subtitle="Vos spots restent prives par defaut" colors={colors}>
-            <PrivacyOption
-              title="Spots prives (recommande)"
-              desc="Vos spots ne sont jamais partages. Seul vous pouvez les voir."
+            <SecondaryButton label={geoLoading ? 'Geocodage...' : 'Verifier cette ville'} icon="map-pin" onPress={() => void resolveCity()} />
+            {resolvedLocation ? <StatusBanner icon="check-circle" tone="success" body={`Zone configuree: ${resolvedLocation.label}`} /> : null}
+            {geoError ? <StatusBanner icon="alert-circle" tone="accent" body={geoError} /> : null}
+          </ChoiceStep>
+        ) : null}
+        {step === 7 ? (
+          <ChoiceStep title="Profil pret !" subtitle="Voici la base qui va alimenter vos scores et recommandations.">
+            <GlassPanel style={styles.summaryPanel}>
+              <SummaryPill label={fishingStyles.join(', ') || 'Carnassiers'} />
+              <SummaryPill label={`${targetSpecies.length} especes ciblees`} />
+              <SummaryPill label={EXPERIENCE_LEVELS.find((item) => item.id === level)?.name ?? 'Intermediaire'} />
+              <SummaryPill label={modes.map((mode) => FISHING_MODES.find((item) => item.id === mode)?.name ?? mode).join(', ')} />
+              <SummaryPill label={resolvedLocation?.label ?? cityName} />
+            </GlassPanel>
+            <ChoiceRow
+              title="Spots prives par defaut"
+              subtitle="Vos spots exacts restent uniquement sur votre appareil."
+              icon="shield"
               selected={privacy === 'private'}
-              onPress={() => { setPrivacy('private'); void Haptics.selectionAsync(); }}
-              colors={colors}
+              onPress={() => setPrivacy('private')}
             />
-            <PrivacyOption
-              title="Partage ouvert"
-              desc="Vos captures peuvent etre partagees avec la communaute."
-              selected={privacy === 'public'}
-              onPress={() => { setPrivacy('public'); void Haptics.selectionAsync(); }}
-              colors={colors}
-            />
-            <View style={[styles.notice, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '33' }]}>
-              <Feather name="shield" size={14} color={colors.primary} />
-              <Text style={[styles.noticeText, { color: colors.primary }]}>
-                BitePilot ne vend jamais vos donnees de localisation.
-              </Text>
-            </View>
-          </StepContainer>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const isLastStep = step === TOTAL_STEPS - 1;
-  const topPad = Platform.OS === 'web' ? 67 : insets.top;
-
-  return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.topBar, { paddingTop: topPad + 12 }]}>
-        <View style={styles.topRow}>
-          {step > 0 ? (
-            <TouchableOpacity onPress={() => setStep((s) => s - 1)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Feather name="arrow-left" size={22} color={colors.foreground} />
-            </TouchableOpacity>
-          ) : (
-            <View style={{ width: 22 }} />
-          )}
-          <Text style={[styles.stepCounter, { color: colors.mutedForeground }]}>
-            {step + 1} / {TOTAL_STEPS}
-          </Text>
-          <View style={{ width: 22 }} />
-        </View>
-        <ProgressBar step={step} total={TOTAL_STEPS} colors={colors} />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {renderStep()}
+          </ChoiceStep>
+        ) : null}
+        {step === 8 ? (
+          <PermissionStep
+            icon="map-pin"
+            title="Localisation"
+            subtitle="Autorisez l'acces a votre position pour charger les meilleurs points d'eau autour de vous."
+            status={locationPermission}
+            grantedLabel="Position autorisee"
+            deniedLabel="Position refusee. Vous pourrez toujours utiliser une ville."
+            actionLabel="Autoriser"
+            onAction={requestLocation}
+          />
+        ) : null}
+        {step === 9 ? (
+          <PermissionStep
+            icon="bell"
+            title="Alertes utiles"
+            subtitle="Recevez seulement les meilleurs creneaux, les changements meteo et les rappels importants."
+            status={notificationPermission}
+            grantedLabel="Alertes configurees"
+            deniedLabel="Alertes ignorees pour le moment."
+            actionLabel="Activer"
+            onAction={requestNotifications}
+          />
+        ) : null}
+        {step === 10 ? (
+          <PermissionStep
+            icon="camera"
+            title="Camera requise"
+            subtitle="Le scan integre identifie vos prises, detecte les nouvelles especes et complete votre collection."
+            status={cameraPermission}
+            grantedLabel="Camera autorisee"
+            deniedLabel="Camera refusee. Le scan proposera de rouvrir les reglages plus tard."
+            actionLabel="Autoriser"
+            onAction={requestCamera}
+          />
+        ) : null}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16, borderTopColor: colors.border }]}>
-        <TouchableOpacity
-          style={[styles.nextBtn, { backgroundColor: colors.primary, opacity: geoLoading ? 0.7 : 1 }]}
-          onPress={handleNext}
-          disabled={geoLoading}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.nextBtnText, { color: colors.primaryForeground }]}>
-            {geoLoading ? 'Chargement...' : isLastStep ? 'Commencer' : 'Continuer'}
-          </Text>
-          {!geoLoading && <Feather name="arrow-right" size={18} color={colors.primaryForeground} />}
-        </TouchableOpacity>
+      <View style={[styles.footer, { paddingBottom: bottomPad + 14 }]}>
+        {step >= 8 ? <SecondaryButton label="Plus tard" onPress={goNext} style={styles.footerSecondary} /> : null}
+        <PrimaryButton
+          label={footerLabel}
+          icon={step === TOTAL_STEPS - 1 ? 'check-circle' : 'arrow-right'}
+          onPress={goNext}
+          loading={saving}
+          disabled={saving || (step === 2 && targetSpecies.length === 0)}
+          style={styles.footerPrimary}
+        />
+      </View>
+    </AppBackground>
+  );
+}
+
+function IntroStep({ colors }: { colors: ReturnType<typeof useColors> }) {
+  return (
+    <View style={styles.intro}>
+      <View style={styles.heroImageWrap}>
+        <ExpoImage source={{ uri: HERO_IMAGE }} cachePolicy="memory-disk" style={styles.heroImage} contentFit="cover" />
+        <View style={styles.heroImageOverlay} />
+      </View>
+      <BrandMark size={74} />
+      <Text style={[styles.title, { color: colors.foreground }]}>Votre copilote peche</Text>
+      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+        Score, spots, scan IA et plans de sortie dans une experience mobile rapide et claire.
+      </Text>
+      <View style={styles.dots}>
+        {[0, 1, 2, 3].map((item) => (
+          <View key={item} style={[styles.dot, { backgroundColor: item === 0 ? colors.primary : colors.secondary }]} />
+        ))}
       </View>
     </View>
   );
 }
 
-function StepContainer({ title, subtitle, children, colors }: {
+function ChoiceStep({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  const colors = useColors();
+  return (
+    <View style={styles.step}>
+      <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{subtitle}</Text>
+      <View style={styles.choiceList}>{children}</View>
+    </View>
+  );
+}
+
+function PermissionStep({
+  icon,
+  title,
+  subtitle,
+  status,
+  grantedLabel,
+  deniedLabel,
+  actionLabel,
+  onAction,
+}: {
+  icon: React.ComponentProps<typeof Feather>['name'];
   title: string;
   subtitle: string;
-  children: React.ReactNode;
-  colors: ReturnType<typeof useColors>;
+  status: PermissionState;
+  grantedLabel: string;
+  deniedLabel: string;
+  actionLabel: string;
+  onAction: () => void | Promise<void>;
 }) {
+  const colors = useColors();
   return (
-    <View style={styles.stepContainer}>
-      <Text style={[styles.stepTitle, { color: colors.foreground }]}>{title}</Text>
-      <Text style={[styles.stepSubtitle, { color: colors.mutedForeground }]}>{subtitle}</Text>
-      <View style={styles.chipsWrap}>{children}</View>
+    <View style={styles.permission}>
+      <View style={[styles.permissionIcon, { borderColor: colors.primary + '55', backgroundColor: colors.primary + '12' }]}>
+        <Feather name={icon} size={52} color={colors.primary} />
+      </View>
+      <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{subtitle}</Text>
+      {status === 'granted' ? <StatusBanner icon="check-circle" tone="success" body={grantedLabel} /> : null}
+      {status === 'denied' ? <StatusBanner icon="alert-circle" tone="accent" body={deniedLabel} /> : null}
+      <PrimaryButton label={actionLabel} icon={icon} onPress={() => void onAction()} />
     </View>
   );
 }
 
-function PrivacyOption({ title, desc, selected, onPress, colors }: {
-  title: string;
-  desc: string;
-  selected: boolean;
-  onPress: () => void;
-  colors: ReturnType<typeof useColors>;
-}) {
+function SummaryPill({ label }: { label: string }) {
+  const colors = useColors();
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.8}
-      style={[
-        styles.levelCard,
-        { backgroundColor: selected ? colors.primary + '18' : colors.card, borderColor: selected ? colors.primary : colors.border },
-      ]}
-    >
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.levelName, { color: selected ? colors.primary : colors.foreground }]}>{title}</Text>
-        <Text style={[styles.levelDesc, { color: colors.mutedForeground }]}>{desc}</Text>
-      </View>
-      {selected && <Feather name="check-circle" size={20} color={colors.primary} />}
-    </TouchableOpacity>
+    <View style={[styles.summaryPill, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+      <Text numberOfLines={1} style={[styles.summaryText, { color: colors.foreground }]}>{label}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  topBar: { paddingHorizontal: 20, paddingBottom: 12 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  stepCounter: { fontSize: 13, fontFamily: 'Inter_500Medium' },
-  progressRow: { flexDirection: 'row', gap: 4 },
-  progressSegment: { flex: 1, height: 4, borderRadius: 2 },
-  scroll: { paddingBottom: 20 },
-  stepContainer: { paddingHorizontal: 20, paddingTop: 8 },
-  stepTitle: { fontSize: 26, fontFamily: 'Inter_700Bold', marginBottom: 6 },
-  stepSubtitle: { fontSize: 15, fontFamily: 'Inter_400Regular', lineHeight: 22, marginBottom: 24 },
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: {
+  header: { paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  navButton: { width: 44, height: 38, alignItems: 'center', justifyContent: 'center' },
+  stepCounter: { fontFamily: 'Inter_800ExtraBold', fontSize: 12 },
+  progressWrap: { paddingHorizontal: 22, paddingTop: 8 },
+  scroll: { paddingHorizontal: 20, paddingTop: 18 },
+  intro: { alignItems: 'center', gap: 13 },
+  heroImageWrap: { width: '100%', height: 250, borderRadius: 24, overflow: 'hidden', marginBottom: 2 },
+  heroImage: { width: '100%', height: '100%' },
+  heroImageOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(6, 17, 29, 0.25)' },
+  title: { fontFamily: 'Inter_900Black', fontSize: 27, lineHeight: 33, textAlign: 'left', alignSelf: 'stretch' },
+  subtitle: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 21, alignSelf: 'stretch' },
+  dots: { flexDirection: 'row', gap: 7, marginTop: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  step: { gap: 12 },
+  choiceList: { gap: 10, marginTop: 8 },
+  pillGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  input: { minHeight: 54, borderWidth: 1.5, borderRadius: 15, paddingHorizontal: 14, fontFamily: 'Inter_600SemiBold', fontSize: 15 },
+  permission: { alignItems: 'stretch', gap: 14, paddingTop: 36 },
+  permissionIcon: { width: 100, height: 100, borderRadius: 50, borderWidth: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 4 },
+  summaryPanel: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  summaryPill: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, maxWidth: '100%' },
+  summaryText: { fontFamily: 'Inter_700Bold', fontSize: 12 },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderWidth: 1.5,
+    gap: 10,
+    backgroundColor: 'rgba(6, 17, 29, 0.92)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(125,211,252,0.12)',
   },
-  chipText: { fontSize: 14, fontFamily: 'Inter_500Medium' },
-  levelCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1.5,
-    width: '100%',
-    marginBottom: 10,
-  },
-  levelName: { fontSize: 16, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
-  levelDesc: { fontSize: 13, fontFamily: 'Inter_400Regular' },
-  input: {
-    borderRadius: 12,
-    borderWidth: 1.5,
-    padding: 14,
-    fontSize: 16,
-    fontFamily: 'Inter_400Regular',
-    marginBottom: 12,
-    width: '100%',
-  },
-  geoError: { fontSize: 12, fontFamily: 'Inter_400Regular', marginBottom: 8 },
-  hint: { fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 18 },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    marginTop: 8,
-    width: '100%',
-  },
-  noticeText: { fontSize: 13, fontFamily: 'Inter_500Medium', flex: 1, lineHeight: 18 },
-  footer: { paddingHorizontal: 20, borderTopWidth: 1, paddingTop: 16 },
-  nextBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 14,
-    paddingVertical: 16,
-  },
-  nextBtnText: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
+  footerSecondary: { flex: 0.44 },
+  footerPrimary: { flex: 1 },
 });

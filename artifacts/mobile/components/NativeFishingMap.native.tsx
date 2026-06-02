@@ -3,6 +3,7 @@ import {
   NativeSyntheticEvent,
   Platform,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -11,6 +12,7 @@ import {
   Camera,
   GeoJSONSource,
   Layer,
+  Marker,
   Map as MapLibreMap,
   type CameraRef,
   type FilterSpecification,
@@ -29,7 +31,7 @@ import {
 } from '@/services/fishMapEngine';
 import type { FishingSpot, LatLng } from '@/services/fishingSpots';
 
-const SHEET_RETURN_DELAY_MS = 6500;
+const MAP_CHROME_RETURN_DELAY_MS = 900;
 const CAMERA_IDLE_DELAY_MS = 340;
 const DEFAULT_ZOOM = 13;
 const MIN_ZOOM = 2.2;
@@ -69,29 +71,31 @@ type PressedFishFeature = Feature<Point, FishSpotFeatureProperties & {
   maxScore?: number;
 }>;
 
-const TOPOGRAPHIC_STYLE: StyleSpecification = {
+const DARK_NAVIGATION_STYLE: StyleSpecification = {
   version: 8,
   glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
   sources: {
-    esriTopographic: {
+    cartoVoyager: {
       type: 'raster',
       tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+        'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+        'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
       ],
       tileSize: 256,
-      attribution: 'Esri World Topographic Map',
+      attribution: 'CARTO, OpenStreetMap',
     },
   },
   layers: [
     {
-      id: 'esri-topographic',
+      id: 'carto-voyager',
       type: 'raster',
-      source: 'esriTopographic',
+      source: 'cartoVoyager',
       paint: {
         'raster-fade-duration': 80,
         'raster-resampling': 'linear',
         'raster-saturation': -0.04,
-        'raster-contrast': 0.08,
+        'raster-contrast': 0.04,
       },
     },
   ],
@@ -105,10 +109,13 @@ const CLUSTER_PROPERTIES = {
   maxScore: [['max', ['accumulated'], ['get', 'score']], ['get', 'score']],
 } as NonNullable<GeoJSONSourceProps['clusterProperties']>;
 
+const SPOT_TONE_EXPRESSION = ['case', ['>=', ['get', 'score'], 70], '#28D982', ['>=', ['get', 'score'], 58], '#F5A524', '#F97316'];
+const CLUSTER_TONE_EXPRESSION = ['case', ['>=', ['get', 'maxScore'], 70], '#28D982', ['>=', ['get', 'maxScore'], 58], '#F5A524', '#F97316'];
+
 const CLUSTER_CIRCLE_PAINT = {
-  'circle-color': '#FFD08F',
-  'circle-radius': ['interpolate', ['linear'], ['get', 'point_count'], 2, 19, 16, 25, 80, 34],
-  'circle-stroke-color': 'rgba(255,255,255,0.9)',
+  'circle-color': 'rgba(4,14,24,0.96)',
+  'circle-radius': ['interpolate', ['linear'], ['get', 'point_count'], 2, 19, 16, 25, 80, 32],
+  'circle-stroke-color': CLUSTER_TONE_EXPRESSION,
   'circle-stroke-width': 2,
   'circle-opacity': 0.97,
 } as const;
@@ -116,10 +123,10 @@ const CLUSTER_CIRCLE_PAINT = {
 function spotCirclePaint(selectedSpotId?: string) {
   const selectedId = selectedSpotId ?? EMPTY_SELECTED_ID;
   return {
-    'circle-color': ['case', ['==', ['get', 'id'], selectedId], '#FFA142', '#FFBE78'],
+    'circle-color': ['case', ['==', ['get', 'id'], selectedId], '#28E6D2', 'rgba(4,14,24,0.96)'],
     'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 15, 11, 18, 15, 23],
-    'circle-stroke-color': ['case', ['==', ['get', 'id'], selectedId], '#FFFFFF', 'rgba(11,18,32,0.2)'],
-    'circle-stroke-width': ['case', ['==', ['get', 'id'], selectedId], 3, 1],
+    'circle-stroke-color': ['case', ['==', ['get', 'id'], selectedId], '#D9FFF5', SPOT_TONE_EXPRESSION],
+    'circle-stroke-width': ['case', ['==', ['get', 'id'], selectedId], 3, 2],
     'circle-opacity': ['interpolate', ['linear'], ['get', 'confidence'], 30, 0.64, 75, 0.98],
   } as const;
 }
@@ -127,8 +134,8 @@ function spotCirclePaint(selectedSpotId?: string) {
 function waterZoneFillPaint(selectedSpotId?: string) {
   const selectedId = selectedSpotId ?? EMPTY_SELECTED_ID;
   return {
-    'fill-color': ['case', ['==', ['get', 'id'], selectedId], '#67E8F9', '#7DD3FC'],
-    'fill-opacity': ['case', ['==', ['get', 'id'], selectedId], 0.42, ['interpolate', ['linear'], ['get', 'confidence'], 30, 0.16, 80, 0.28]],
+    'fill-color': ['case', ['==', ['get', 'id'], selectedId], '#28E6D2', '#38BDF8'],
+    'fill-opacity': ['case', ['==', ['get', 'id'], selectedId], 0.36, ['interpolate', ['linear'], ['get', 'confidence'], 30, 0.12, 80, 0.22]],
   } as const;
 }
 
@@ -136,9 +143,9 @@ function waterZoneOutlinePaint(selectedSpotId?: string) {
   const selectedId = selectedSpotId ?? EMPTY_SELECTED_ID;
   const selected = ['==', ['get', 'id'], selectedId];
   return {
-    'line-color': ['case', selected, '#FFFFFF', '#BAF7FF'],
-    'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', selected, 2, 1.1], 12, ['case', selected, 3.2, 1.8], 16, ['case', selected, 4, 2.5]],
-    'line-opacity': ['case', selected, 0.94, 0.68],
+    'line-color': ['case', selected, '#0F766E', '#0284C7'],
+    'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', selected, 2.2, 1.3], 12, ['case', selected, 3.4, 2], 16, ['case', selected, 4.4, 2.8]],
+    'line-opacity': ['case', selected, 0.9, 0.72],
   } as const;
 }
 
@@ -146,9 +153,9 @@ function waterZoneLinePaint(selectedSpotId?: string) {
   const selectedId = selectedSpotId ?? EMPTY_SELECTED_ID;
   const selected = ['==', ['get', 'id'], selectedId];
   return {
-    'line-color': ['case', selected, '#67E8F9', '#7DD3FC'],
+    'line-color': ['case', selected, '#0F766E', '#0284C7'],
     'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', selected, 5, 3], 12, ['case', selected, 7, 5], 16, ['case', selected, 10, 8]],
-    'line-opacity': ['case', selected, 0.9, 0.5],
+    'line-opacity': ['case', selected, 0.88, 0.56],
   } as const;
 }
 
@@ -168,7 +175,7 @@ const SCORE_LABEL_LAYOUT = {
 } as const;
 
 const CLUSTER_LABEL_LAYOUT = {
-  'text-field': ['concat', ['to-string', ['get', 'maxScore']], ' / ', ['to-string', ['get', 'point_count']]],
+  'text-field': ['concat', ['to-string', ['get', 'maxScore']], '/', ['to-string', ['get', 'point_count']]],
   'text-size': ['interpolate', ['linear'], ['zoom'], 3, 11, 9, 13, 12, 15],
   'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
   'text-allow-overlap': true,
@@ -176,9 +183,15 @@ const CLUSTER_LABEL_LAYOUT = {
   'text-anchor': 'center',
 } as const;
 
-const LABEL_PAINT = {
-  'text-color': '#0B1220',
-  'text-halo-color': 'rgba(255,255,255,0.32)',
+const SCORE_LABEL_PAINT = {
+  'text-color': SPOT_TONE_EXPRESSION,
+  'text-halo-color': 'rgba(0,0,0,0.3)',
+  'text-halo-width': 0.6,
+} as const;
+
+const CLUSTER_LABEL_PAINT = {
+  'text-color': CLUSTER_TONE_EXPRESSION,
+  'text-halo-color': 'rgba(0,0,0,0.3)',
   'text-halo-width': 0.6,
 } as const;
 
@@ -213,6 +226,12 @@ function featureCoordinates(feature: Feature): [number, number] | null {
   return [lng, lat];
 }
 
+function scoreTone(score: number): string {
+  if (score >= 70) return '#22C55E';
+  if (score >= 58) return '#F59E0B';
+  return '#F97316';
+}
+
 const NativeFishingMap = React.memo(function NativeFishingMap({
   anchor,
   spots,
@@ -242,6 +261,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
   const selectedWaterOutlinePaint = useMemo(() => waterZoneOutlinePaint(selectedSpot?.id), [selectedSpot?.id]);
   const selectedWaterLinePaint = useMemo(() => waterZoneLinePaint(selectedSpot?.id), [selectedSpot?.id]);
   const anchorFeatures = useMemo(() => buildAnchorFeatureCollection(anchor), [anchor.lat, anchor.lng]);
+  const markerSpots = useMemo(() => spots.slice(0, 120), [spots]);
   const spotsById = useMemo(() => {
     const byId = new globalThis.Map<string, FishingSpot>();
     spots.forEach((spot) => byId.set(spot.id, spot));
@@ -281,7 +301,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     finishTimerRef.current = setTimeout(() => {
       interactionRef.current = false;
       onInteractionEnd();
-    }, SHEET_RETURN_DELAY_MS);
+    }, MAP_CHROME_RETURN_DELAY_MS);
   }, [clearTimers, height, onCameraIdle, onInteractionEnd, width]);
 
   const finishAfter = useCallback((state: CameraState, delayMs: number) => {
@@ -325,6 +345,14 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     finishInteraction(state);
   }, [finishInteraction]);
 
+  const selectSpotImmediately = useCallback((spot: FishingSpot) => {
+    clearTimers();
+    interactionRef.current = false;
+    onInteractionEnd();
+    void Haptics.selectionAsync();
+    onSelectSpot(spot);
+  }, [clearTimers, onInteractionEnd, onSelectSpot]);
+
   const selectFeature = useCallback((feature: Feature) => {
     const properties = feature.properties as PressedFishFeature['properties'] | null;
     if (!properties) return;
@@ -353,9 +381,8 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
 
     const spot = spotsById.get(properties.id);
     if (!spot) return;
-    void Haptics.selectionAsync();
-    onSelectSpot(spot);
-  }, [beginInteraction, finishAfter, finishInteraction, onSelectSpot, spotsById]);
+    selectSpotImmediately(spot);
+  }, [beginInteraction, finishAfter, finishInteraction, selectSpotImmediately, spotsById]);
 
   const handleSourcePress = useCallback((event: NativeSyntheticEvent<PressEventWithFeatures>) => {
     const [feature] = event.nativeEvent.features ?? [];
@@ -366,7 +393,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
     <View style={styles.map}>
       <MapLibreMap
         style={StyleSheet.absoluteFillObject}
-        mapStyle={TOPOGRAPHIC_STYLE}
+        mapStyle={DARK_NAVIGATION_STYLE}
         preferredFramesPerSecond={60}
         androidView={Platform.OS === 'android' ? 'surface' : undefined}
         dragPan
@@ -445,7 +472,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
             type="symbol"
             filter={CLUSTER_FILTER}
             layout={CLUSTER_LABEL_LAYOUT as any}
-            paint={LABEL_PAINT as any}
+            paint={CLUSTER_LABEL_PAINT as any}
           />
           <Layer
             id="fish-spots"
@@ -458,7 +485,7 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
             type="symbol"
             filter={UNCLUSTERED_FILTER}
             layout={SCORE_LABEL_LAYOUT as any}
-            paint={LABEL_PAINT as any}
+            paint={SCORE_LABEL_PAINT as any}
           />
         </GeoJSONSource>
 
@@ -466,6 +493,32 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
           <Layer id="angler-halo" type="circle" paint={ANCHOR_HALO_PAINT as any} />
           <Layer id="angler-dot" type="circle" paint={ANCHOR_CIRCLE_PAINT as any} />
         </GeoJSONSource>
+
+        {markerSpots.map((spot) => {
+          const selected = selectedSpot?.id === spot.id;
+          const tone = scoreTone(spot.score);
+          return (
+            <Marker
+              key={`native-marker-${spot.id}`}
+              id={`native-marker-${spot.id}`}
+              lngLat={[spot.lng, spot.lat]}
+              anchor="center"
+              onPress={() => {
+                selectSpotImmediately(spot);
+              }}
+            >
+              <View style={[
+                styles.scoreMarker,
+                {
+                  backgroundColor: selected ? '#28E6D2' : tone,
+                  borderColor: selected ? '#FFFFFF' : 'rgba(255,255,255,0.92)',
+                },
+              ]}>
+                <Text style={styles.scoreMarkerText}>{spot.score}</Text>
+              </View>
+            </Marker>
+          );
+        })}
       </MapLibreMap>
     </View>
   );
@@ -474,5 +527,24 @@ const NativeFishingMap = React.memo(function NativeFishingMap({
 export default NativeFishingMap;
 
 const styles = StyleSheet.create({
-  map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0B1220', overflow: 'hidden' },
+  map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#DDEAF1', overflow: 'hidden' },
+  scoreMarker: {
+    minWidth: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 7,
+    borderWidth: 2,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 9,
+  },
+  scoreMarkerText: {
+    color: '#06111D',
+    fontSize: 15,
+    fontFamily: 'Inter_900Black',
+  },
 });

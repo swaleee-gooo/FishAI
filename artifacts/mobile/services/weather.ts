@@ -1,3 +1,5 @@
+declare const process: { env?: Record<string, string | undefined> } | undefined;
+
 export interface WeatherHour {
   time: string;
   temperature: number;
@@ -78,6 +80,28 @@ interface MetNoResponse {
 
 const WEATHER_TIMEOUT_MS = 9000;
 const FISH_AI_USER_AGENT = 'FishAI/1.0 github.com/swaleee-gooo/FishAI';
+
+function envValue(name: string): string | undefined {
+  if (typeof process === 'undefined') return undefined;
+  return process.env?.[name];
+}
+
+function fishAiConditionsUrl(): string | null {
+  const explicit = envValue('EXPO_PUBLIC_FISH_AI_CONDITIONS_URL');
+  if (explicit) return explicit.replace(/\/+$/, '');
+  const supabaseUrl = envValue('EXPO_PUBLIC_SUPABASE_URL');
+  if (!supabaseUrl) return null;
+  try {
+    const parsed = new URL(supabaseUrl);
+    if (parsed.hostname.endsWith('.supabase.co')) {
+      const ref = parsed.hostname.replace('.supabase.co', '');
+      return `https://${ref}.functions.supabase.co/fish-ai-conditions`;
+    }
+    return `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/fish-ai-conditions`;
+  } catch {
+    return null;
+  }
+}
 
 async function fetchJson<T>(url: string, headers?: Record<string, string>): Promise<T> {
   const controller = new AbortController();
@@ -228,7 +252,7 @@ async function fetchOpenMeteoWeather(lat: number, lng: number, locationName: str
     hourly: 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,cloud_cover,surface_pressure',
     daily: 'sunrise,sunset,temperature_2m_max,temperature_2m_min',
     timezone: 'auto',
-    forecast_days: '3',
+    forecast_days: '7',
   });
   const data = await fetchJson<OpenMeteoResponse>(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
   const times = data.hourly?.time ?? [];
@@ -282,6 +306,20 @@ async function fetchMetNoWeather(lat: number, lng: number, locationName: string)
 }
 
 export async function fetchWeather(lat: number, lng: number, locationName = ''): Promise<WeatherData | null> {
+  const backendUrl = fishAiConditionsUrl();
+  if (backendUrl) {
+    try {
+      const query = new URLSearchParams({
+        lat: String(lat),
+        lng: String(lng),
+        locationName,
+        limit: '8',
+      });
+      const data = await fetchJson<{ ok?: boolean; weather?: WeatherData }>(`${backendUrl}?${query.toString()}`);
+      if (data.ok === true && data.weather) return data.weather;
+    } catch {}
+  }
+
   try {
     return await fetchOpenMeteoWeather(lat, lng, locationName);
   } catch {

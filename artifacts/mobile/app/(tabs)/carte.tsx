@@ -4,6 +4,7 @@ import {
   Animated,
   LayoutChangeEvent,
   PanResponder,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +17,7 @@ import { Image as ExpoImage } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
+import { useRouter } from 'expo-router';
 import { SPECIES } from '@/constants/species';
 import NativeFishingMap from '@/components/NativeFishingMap';
 import { useProfile } from '@/context/ProfileContext';
@@ -39,13 +41,12 @@ import {
   savePersistedAreas,
   savePersistedSpots,
 } from '@/services/fishingSpotCache';
-import { formatTemp, getWindDirectionLabel } from '@/services/weather';
+import { formatTemp, getWindDirectionLabel, type WeatherData, type WeatherHour } from '@/services/weather';
 
 const TILE_SIZE = 256;
-const DEFAULT_CENTER = { lat: 48.8566, lng: 2.3522 };
-const DISTANCE_OPTIONS = [10, 20, 30, 50];
+const DEFAULT_CENTER = { lat: 46.603354, lng: 1.888334 };
 const CAMERA_IDLE_FETCH_DELAY_MS = 850;
-const SHEET_RETURN_DELAY_MS = 6500;
+const MAP_CHROME_RETURN_DELAY_MS = 900;
 const MAP_DATA_CACHE_LIMIT = 96;
 const SPOT_CACHE_LIMIT = 1600;
 const MIN_FETCH_ZOOM = 8;
@@ -100,7 +101,7 @@ function screenPoint(point: LatLng, center: LatLng, zoom: number, viewport: View
 }
 
 function tileUrl(z: number, x: number, y: number): string {
-  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
+  return `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`;
 }
 
 function wrapTileX(x: number, zoom: number): number {
@@ -221,6 +222,45 @@ function sourceLabel(source: FishingSpot['source']): string {
   return 'A verifier';
 }
 
+function scoreTone(score: number): string {
+  if (score >= 70) return '#28D982';
+  if (score >= 58) return '#F5A524';
+  return '#F97316';
+}
+
+function formatHourLabel(time: string): string {
+  const date = new Date(time);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function upcomingHours(weather: FishingMapData['weather']): WeatherHour[] {
+  if (!weather) return [];
+  const now = Date.now();
+  const future = weather.hourly.filter((hour) => new Date(hour.time).getTime() >= now);
+  return (future.length > 0 ? future : weather.hourly).slice(0, 5);
+}
+
+function pressureTrendLabel(value: WeatherData['pressureTrend']): string {
+  if (value === 'rising') return 'Pression en hausse';
+  if (value === 'falling') return 'Pression en baisse';
+  if (value === 'rapid_drop') return 'Chute de pression';
+  return 'Pression stable';
+}
+
+function confidenceLabel(value: FishingSpot['species'][number]['confidence']): string {
+  if (value === 'haute') return 'Confiance elevee';
+  if (value === 'moyenne') return 'Confiance moyenne';
+  return 'Indicatif';
+}
+
+function speciesLine(species: FishingSpot['species'][number]): string {
+  const parts = [evidenceLabel(species.evidence), confidenceLabel(species.confidence)];
+  if (species.observationCount > 0) parts.push(`${species.observationCount} observation(s)`);
+  if (species.lastObservedOn) parts.push(`vu ${species.lastObservedOn}`);
+  return parts.join(' | ');
+}
+
 function FishGlyph({ color = '#0B1220', size = 16 }: { color?: string; size?: number }) {
   return (
     <Svg width={size} height={size * 0.66} viewBox="0 0 42 28">
@@ -233,9 +273,9 @@ function FishGlyph({ color = '#0B1220', size = 16 }: { color?: string; size?: nu
 }
 
 function ScoreBubble({ spot, selected }: { spot: FishingSpot; selected: boolean }) {
+  const tone = scoreTone(spot.score);
   return (
-    <View style={[styles.markerBubble, selected && styles.markerSelected]}>
-      <FishGlyph size={15} />
+    <View style={[styles.markerBubble, { backgroundColor: selected ? '#28E6D2' : tone, borderColor: selected ? '#D9FFF5' : 'rgba(255,255,255,0.92)' }, selected && styles.markerSelected]}>
       <Text style={styles.markerScore}>{spot.score}</Text>
     </View>
   );
@@ -266,8 +306,8 @@ const ScoreMarker = React.memo(function ScoreMarker({
       style={[
         styles.marker,
         {
-          left: x - 34,
-          top: y - 18,
+          left: x - 22,
+          top: y - 22,
           transform: [{ scale: selected ? 1.08 : 1 }],
           zIndex: selected ? 20 : spot.score,
         },
@@ -300,6 +340,8 @@ const ClusterMarker = React.memo(function ClusterMarker({
     onZoom({ lat, lng });
   }, [lat, lng, onZoom]);
 
+  const tone = scoreTone(score);
+
   return (
     <TouchableOpacity
       activeOpacity={0.85}
@@ -307,13 +349,13 @@ const ClusterMarker = React.memo(function ClusterMarker({
       style={[
         styles.marker,
         {
-          left: x - 38,
-          top: y - 20,
+          left: x - 28,
+          top: y - 22,
           zIndex: Math.min(30, score),
         },
       ]}
     >
-      <View style={styles.clusterBubble}>
+      <View style={[styles.clusterBubble, { backgroundColor: tone, borderColor: 'rgba(255,255,255,0.92)' }]}>
         <Text style={styles.clusterScore}>{score}</Text>
         <Text style={styles.clusterCount}>/{count}</Text>
       </View>
@@ -387,7 +429,7 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
     interactionEndTimerRef.current = setTimeout(() => {
       interactionActiveRef.current = false;
       onInteractionEnd();
-    }, SHEET_RETURN_DELAY_MS);
+    }, MAP_CHROME_RETURN_DELAY_MS);
   }, [onCameraIdle, onInteractionEnd]);
 
   const queueViewportUpdate = useCallback((nextCenter?: LatLng, nextZoom?: number) => {
@@ -570,6 +612,7 @@ const InteractiveTileMap = React.memo(function InteractiveTileMap({
 export default function CarteScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { profile, updateProfile, isLoaded: profileLoaded } = useProfile();
   const profileCenter = useMemo(
     () => ({
@@ -585,7 +628,7 @@ export default function CarteScreen() {
   const [mapData, setMapData] = useState<FishingMapData | null>(null);
   const [selectedSpot, setSelectedSpot] = useState<FishingSpot | null>(null);
   const [speciesFilter, setSpeciesFilter] = useState('all');
-  const [radiusKm, setRadiusKm] = useState(() => clamp(profile.maxTravelKm || 30, 5, 50));
+  const [radiusKm] = useState(() => clamp(profile.maxTravelKm || 30, 5, 50));
   const [loading, setLoading] = useState(true);
   const [cachedSpots, setCachedSpots] = useState<FishingSpot[]>([]);
   const [locating, setLocating] = useState(false);
@@ -933,6 +976,18 @@ export default function CarteScreen() {
     setMapInteracting(true);
   }, []);
 
+  const openSpotDetail = useCallback((spot: FishingSpot) => {
+    mapInteractingRef.current = false;
+    sheetProgress.stopAnimation();
+    sheetProgress.setValue(0);
+    setMapInteracting(false);
+    setSelectedSpot(spot);
+  }, [sheetProgress]);
+
+  const closeSpotDetail = useCallback(() => {
+    setSelectedSpot(null);
+  }, []);
+
   const prefetchNextArea = useCallback((center: LatLng, dataRadiusKm: number) => {
     const previous = lastCameraCenterRef.current;
     lastCameraCenterRef.current = center;
@@ -973,13 +1028,6 @@ export default function CarteScreen() {
     setSelectedSpot(null);
   };
 
-  const cycleDistance = () => {
-    const currentIndex = DISTANCE_OPTIONS.findIndex((distance) => distance >= radiusKm);
-    const next = DISTANCE_OPTIONS[(currentIndex + 1) % DISTANCE_OPTIONS.length] ?? 30;
-    setRadiusKm(next);
-    setSelectedSpot(null);
-  };
-
   const visibleSpots = useMemo(() => {
     const cachedNavigable = cachedSpots.filter(isNavigableWaterSpot);
     const spots = cachedNavigable.length > 0 ? cachedNavigable : (mapData?.spots ?? []).filter(isNavigableWaterSpot);
@@ -1000,12 +1048,12 @@ export default function CarteScreen() {
     [selectedSpot, visibleSpots]
   );
 
-  const sheetHeight = selectedSpot ? '55%' : '43%';
+  const sheetHeight = selectedSpot ? '72%' : '34%';
   const bestScore = visibleSpots[0]?.score;
   const sheetSpots = useMemo(() => visibleSpots.slice(0, 12), [visibleSpots]);
   const sheetTranslateY = sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0, 520] });
   const sheetOpacity = sheetProgress.interpolate({ inputRange: [0, 0.65, 1], outputRange: [1, 0.5, 0] });
-  const filterOpacity = sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const filterOpacity = selectedSpot ? 0 : sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
 
   return (
     <View style={[styles.root, { backgroundColor: '#080D17' }]}>
@@ -1013,23 +1061,25 @@ export default function CarteScreen() {
         anchor={anchor}
         spots={mapSpots}
         selectedSpot={selectedSpot}
-        onSelectSpot={setSelectedSpot}
+        onSelectSpot={openSpotDetail}
         onInteractionStart={hideMapChrome}
         onInteractionEnd={showMapChrome}
         onCameraIdle={handleCameraIdle}
       />
 
       <Animated.View
-        pointerEvents={mapInteracting ? 'none' : 'auto'}
-        style={[styles.filterOverlay, { bottom: selectedSpot ? '55%' : '43%', opacity: filterOpacity }]}
+        pointerEvents={mapInteracting || selectedSpot ? 'none' : 'auto'}
+        style={[styles.filterOverlay, { top: insets.top + 12, opacity: filterOpacity }]}
       >
-        <TouchableOpacity style={styles.filterPill} onPress={cycleFishFilter}>
+        <TouchableOpacity style={[styles.filterPill, styles.filterPillWide]} onPress={cycleFishFilter}>
           <Text style={styles.filterText}>{fishFilterLabel(speciesFilter)}</Text>
-          <Feather name="chevron-down" size={16} color="#0B1220" />
+          <Feather name="chevron-down" size={16} color="#F8FBFF" />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.filterPill} onPress={cycleDistance}>
-          <Text style={styles.filterText}>{radiusKm} km</Text>
-          <Feather name="chevron-down" size={16} color="#0B1220" />
+        <TouchableOpacity style={[styles.filterPill, styles.filterDistancePill]} onPress={() => router.push('/map-filters')}>
+          <Text style={styles.filterText}>{Math.round(radiusKm)} km</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.filterIconPill} onPress={() => router.push('/map-filters')}>
+          <Feather name="sliders" size={17} color="#F8FBFF" />
         </TouchableOpacity>
       </Animated.View>
 
@@ -1051,7 +1101,7 @@ export default function CarteScreen() {
             spot={selectedSpot}
             mapData={mapData}
             colors={colors}
-            onClose={() => setSelectedSpot(null)}
+            onClose={closeSpotDetail}
           />
         ) : (
           <SpotList
@@ -1061,7 +1111,7 @@ export default function CarteScreen() {
             bestScore={bestScore}
             mapData={mapData}
             colors={colors}
-            onSelect={setSelectedSpot}
+            onSelect={openSpotDetail}
             onLocate={locateUser}
           />
         )}
@@ -1134,6 +1184,7 @@ function SpotList({
 
       {spots.map((spot) => {
         const topSpecies = spot.species.slice(0, 3);
+        const tone = scoreTone(spot.score);
         return (
           <TouchableOpacity
             key={spot.id}
@@ -1144,6 +1195,9 @@ function SpotList({
               onSelect(spot);
             }}
           >
+            <View style={[styles.rowScoreBox, { borderColor: tone }]}>
+              <Text style={[styles.rowScore, { color: tone }]}>{spot.score}</Text>
+            </View>
             <View style={styles.spotRowMain}>
               <View style={styles.spotNameRow}>
                 <Text numberOfLines={1} style={[styles.spotRowName, { color: colors.foreground }]}>{spot.name}</Text>
@@ -1163,10 +1217,7 @@ function SpotList({
                 ))}
               </View>
             </View>
-            <View style={styles.rowScoreBox}>
-              <Text style={styles.rowScore}>{spot.score}</Text>
-              <FishGlyph size={14} />
-            </View>
+            <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
           </TouchableOpacity>
         );
       })}
@@ -1174,7 +1225,7 @@ function SpotList({
   );
 }
 
-function SpotDetail({
+const SpotDetail = React.memo(function SpotDetail({
   spot,
   mapData,
   colors,
@@ -1185,11 +1236,19 @@ function SpotDetail({
   colors: ReturnType<typeof useColors>;
   onClose: () => void;
 }) {
-  const weather = mapData?.weather;
+  const weather = mapData?.weather ?? null;
   const bestSpecies = spot.species[0];
+  const topSpecies = useMemo(() => spot.species.slice(0, 4), [spot.species]);
+  const allSpecies = useMemo(() => spot.species.slice(0, 12), [spot.species]);
+  const weatherHours = useMemo(() => upcomingHours(weather), [weather]);
+  const observedSpecies = useMemo(
+    () => spot.species.filter((species) => species.observationCount > 0).length,
+    [spot.species]
+  );
+  const scoreColor = scoreTone(spot.score);
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.detailContent}>
       <View style={styles.sheetHandle}>
         <View style={[styles.handle, { backgroundColor: colors.border }]} />
       </View>
@@ -1203,27 +1262,60 @@ function SpotDetail({
             {spot.waterLabel} | {formatDistanceKm(spot.distanceKm)} | {sourceLabel(spot.source)}
           </Text>
         </View>
+        <View style={[styles.detailSourceBadge, { borderColor: scoreColor }]}>
+          <Text style={[styles.detailSourceText, { color: scoreColor }]}>{spot.score}</Text>
+        </View>
       </View>
 
-      <View style={styles.detailStats}>
-        <View style={[styles.scorePanel, { backgroundColor: colors.muted }]}>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Fish score</Text>
-          <Text style={styles.detailScore}>{spot.score}</Text>
-          <Text style={[styles.bestSpecies, { color: colors.foreground }]}>Confiance {spot.confidence}/100</Text>
-          {bestSpecies ? <Text style={[styles.bestSpecies, { color: colors.foreground }]}>{bestSpecies.nameFr}</Text> : null}
+      <View style={styles.detailHero}>
+        <View style={styles.scoreHeroPanel}>
+          <View style={[styles.scoreRing, { borderColor: scoreColor }]}>
+            <Text style={[styles.scoreRingValue, { color: scoreColor }]}>{spot.score}</Text>
+            <Text style={styles.scoreRingLabel}>Fish score</Text>
+          </View>
+          <View style={styles.scoreHeroCopy}>
+            <Text style={styles.scoreHeroTitle}>{bestSpecies?.nameFr ?? 'Spot credible'}</Text>
+            <Text style={styles.scoreHeroMeta}>Confiance {spot.confidence}/100</Text>
+            <Text style={styles.scoreHeroMeta}>
+              {spot.species.length} espece(s) attendue(s)
+              {observedSpecies > 0 ? ` | ${observedSpecies} observee(s)` : ''}
+            </Text>
+          </View>
         </View>
         {weather ? (
-          <View style={[styles.weatherPanel, { backgroundColor: colors.muted }]}>
-            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Meteo actuelle</Text>
-            <Text style={[styles.weatherTemp, { color: colors.foreground }]}>{formatTemp(weather.current.temperature)}</Text>
-            <Text style={[styles.weatherMeta, { color: colors.mutedForeground }]}>
+          <View style={styles.weatherHeroPanel}>
+            <View style={styles.weatherHeroTop}>
+              <Text style={styles.statLabel}>Meteo actuelle</Text>
+              <Feather name="cloud" size={17} color={colors.info} />
+            </View>
+            <Text style={styles.weatherTemp}>{formatTemp(weather.current.temperature)}</Text>
+            <Text style={styles.weatherMeta}>
               {Math.round(weather.current.windSpeed)} km/h {getWindDirectionLabel(weather.current.windDirection)}
             </Text>
+            <Text style={styles.weatherMeta}>{pressureTrendLabel(weather.pressureTrend)}</Text>
           </View>
         ) : null}
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Poissons attendus sur ce spot</Text>
+      <View style={styles.quickMetaRow}>
+        <View style={styles.quickMetaPill}>
+          <Feather name="map-pin" size={13} color={colors.primary} />
+          <Text style={styles.quickMetaText}>{spot.waterLabel}</Text>
+        </View>
+        <View style={styles.quickMetaPill}>
+          <Feather name="navigation" size={13} color={colors.primary} />
+          <Text style={styles.quickMetaText}>{formatDistanceKm(spot.distanceKm)}</Text>
+        </View>
+        <View style={styles.quickMetaPill}>
+          <Feather name="shield" size={13} color={colors.primary} />
+          <Text style={styles.quickMetaText}>{spot.confidence}/100</Text>
+        </View>
+      </View>
+
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionTitle}>Poissons du spot</Text>
+        <Text style={styles.sectionCount}>{spot.species.length}</Text>
+      </View>
       {spot.species.length === 0 ? (
         <View style={[styles.dataNote, { backgroundColor: colors.muted }]}>
           <Feather name="database" size={14} color={colors.mutedForeground} />
@@ -1232,29 +1324,65 @@ function SpotDetail({
           </Text>
         </View>
       ) : (
-        spot.species.map((species) => (
-          <View key={`${species.nameFr}-${species.scientificName ?? species.id}`} style={[styles.speciesRow, { borderColor: colors.border }]}>
-            <View style={styles.speciesIconWrap}>
-              {species.imageUrl ? (
-                <ExpoImage source={{ uri: species.imageUrl }} cachePolicy="memory-disk" style={styles.speciesPhoto} />
-              ) : (
-                <FishGlyph size={18} color="#0B1220" />
-              )}
+        <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.speciesPreviewRail}>
+            {topSpecies.map((species) => (
+              <View key={`preview-${species.nameFr}-${species.scientificName ?? species.id}`} style={styles.speciesPreviewCard}>
+                <View style={styles.speciesPreviewPhotoWrap}>
+                  {species.imageUrl ? (
+                    <ExpoImage source={{ uri: species.imageUrl }} cachePolicy="memory-disk" style={styles.speciesPreviewPhoto} />
+                  ) : (
+                    <FishGlyph size={22} color="#06111D" />
+                  )}
+                </View>
+                <Text numberOfLines={1} style={styles.speciesPreviewName}>{species.nameFr}</Text>
+                <Text style={[styles.speciesPreviewScore, { color: scoreTone(species.score) }]}>{species.score}</Text>
+                <Text numberOfLines={1} style={styles.speciesPreviewMeta}>{confidenceLabel(species.confidence)}</Text>
+              </View>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.subsectionTitle}>Listing poissons</Text>
+          {allSpecies.map((species) => (
+            <View key={`${species.nameFr}-${species.scientificName ?? species.id}`} style={styles.speciesRow}>
+            <View style={[styles.speciesIconWrap, { backgroundColor: scoreTone(species.score) }]}>
+              <Text style={styles.speciesInitial}>{species.nameFr.slice(0, 1).toUpperCase()}</Text>
             </View>
             <View style={styles.speciesInfo}>
               <Text style={[styles.speciesName, { color: colors.foreground }]}>{species.nameFr}</Text>
               <Text numberOfLines={1} style={[styles.speciesEvidence, { color: colors.mutedForeground }]}>
-                {evidenceLabel(species.evidence)}
-                {species.observationCount > 0 ? ` | ${species.observationCount} observation(s)` : ''}
-                {species.photoAttribution ? ' | photo iNaturalist' : ''}
+                {speciesLine(species)}
               </Text>
+              {species.scientificName ? (
+                <Text numberOfLines={1} style={styles.speciesScientific}>{species.scientificName}</Text>
+              ) : null}
             </View>
-            <Text style={styles.speciesScore}>{species.score}</Text>
+            <View style={[styles.speciesScoreBadge, { borderColor: scoreTone(species.score) }]}>
+              <Text style={[styles.speciesScore, { color: scoreTone(species.score) }]}>{species.score}</Text>
+            </View>
           </View>
-        ))
+          ))}
+        </>
       )}
 
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Pourquoi ce score</Text>
+      {weatherHours.length > 0 ? (
+        <>
+          <Text style={styles.sectionTitle}>Previsions horaires</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hourlyRail}>
+            {weatherHours.map((hour) => (
+              <View key={hour.time} style={styles.hourCard}>
+                <Text style={styles.hourTime}>{formatHourLabel(hour.time)}</Text>
+                <Feather name={hour.precipitation > 0 ? 'cloud-rain' : hour.cloudCover > 60 ? 'cloud' : 'sun'} size={17} color={colors.primary} />
+                <Text style={styles.hourTemp}>{formatTemp(hour.temperature)}</Text>
+                <Text style={styles.hourMeta}>{Math.round(hour.windSpeed)} km/h</Text>
+                <Text style={styles.hourMeta}>{Math.round(hour.pressure)} hPa</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+
+      <Text style={styles.sectionTitle}>Pourquoi ce score</Text>
       <View style={styles.factorList}>
         {spot.factors.map((factor) => (
           <View key={factor} style={styles.factorRow}>
@@ -1274,33 +1402,61 @@ function SpotDetail({
       ) : null}
     </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0B1220', overflow: 'hidden' },
+  map: { ...StyleSheet.absoluteFillObject, backgroundColor: '#DDEAF1', overflow: 'hidden' },
   tile: { position: 'absolute', width: TILE_SIZE + 1, height: TILE_SIZE + 1 },
   filterOverlay: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     gap: 8,
-    paddingBottom: 12,
+    zIndex: 30,
   },
   filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    backgroundColor: '#F7F7FB',
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minHeight: 42,
-    flexGrow: 1,
+    gap: 6,
+    backgroundColor: 'rgba(5,18,31,0.86)',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.2)',
+    paddingHorizontal: 12,
+    minHeight: 36,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.22,
+        shadowRadius: 10,
+      },
+      android: { elevation: 8 },
+    }),
   },
-  filterText: { color: '#0B1220', fontSize: 14, fontFamily: 'Inter_700Bold' },
+  filterPillWide: { flex: 1 },
+  filterDistancePill: { width: 78 },
+  filterIconPill: {
+    width: 38,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(5,18,31,0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(148,163,184,0.2)',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.22,
+        shadowRadius: 10,
+      },
+      android: { elevation: 8 },
+    }),
+  },
+  filterText: { color: '#F8FBFF', fontSize: 13, fontFamily: 'Inter_800ExtraBold' },
   userPin: {
     position: 'absolute',
     width: 22,
@@ -1309,10 +1465,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#3B82F6',
     borderWidth: 3,
     borderColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.35,
+        shadowRadius: 6,
+      },
+      android: { elevation: 4 },
+    }),
   },
   marker: {
     position: 'absolute',
@@ -1320,70 +1480,80 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   markerBubble: {
-    minWidth: 58,
-    height: 34,
-    borderRadius: 17,
-    paddingHorizontal: 9,
-    flexDirection: 'row',
+    minWidth: 44,
+    height: 44,
+    borderRadius: 22,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    backgroundColor: '#FFBE78',
-    borderWidth: 1,
-    borderColor: 'rgba(11,18,32,0.18)',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 7,
-    elevation: 7,
+    backgroundColor: '#F5A524',
+    borderWidth: 2,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.36,
+        shadowRadius: 9,
+      },
+      android: { elevation: 9 },
+    }),
   },
-  markerSelected: { borderColor: '#FFFFFF', borderWidth: 2, backgroundColor: '#FFA142' },
-  markerScore: { color: '#0B1220', fontSize: 17, fontFamily: 'Inter_900Black' },
+  markerSelected: { borderWidth: 2 },
+  markerScore: { color: '#06111D', fontSize: 15, fontFamily: 'Inter_900Black' },
   clusterBubble: {
-    minWidth: 70,
-    height: 38,
-    borderRadius: 19,
-    paddingHorizontal: 10,
+    minWidth: 56,
+    height: 42,
+    borderRadius: 21,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
-    backgroundColor: '#FFD08F',
+    backgroundColor: '#F5A524',
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.92)',
-    shadowColor: '#000',
-    shadowOpacity: 0.32,
-    shadowRadius: 8,
-    elevation: 8,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.36,
+        shadowRadius: 9,
+      },
+      android: { elevation: 9 },
+    }),
   },
-  clusterScore: { color: '#0B1220', fontSize: 18, fontFamily: 'Inter_900Black' },
-  clusterCount: { color: 'rgba(11,18,32,0.72)', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
+  clusterScore: { color: '#06111D', fontSize: 16, fontFamily: 'Inter_900Black' },
+  clusterCount: { color: 'rgba(6,17,29,0.72)', fontSize: 11, fontFamily: 'Inter_800ExtraBold' },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 18,
-    paddingTop: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -5 },
-    shadowOpacity: 0.24,
-    shadowRadius: 18,
-    elevation: 16,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: 16,
+    paddingTop: 3,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -5 },
+        shadowOpacity: 0.24,
+        shadowRadius: 18,
+      },
+      android: { elevation: 16 },
+    }),
+    borderTopWidth: 1,
+    borderColor: 'rgba(125,211,252,0.12)',
   },
-  sheetHandle: { alignItems: 'center', paddingVertical: 8 },
-  handle: { width: 42, height: 4, borderRadius: 2 },
-  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10 },
-  sheetTitle: { fontSize: 18, fontFamily: 'Inter_800ExtraBold' },
+  sheetHandle: { alignItems: 'center', paddingTop: 7, paddingBottom: 6 },
+  handle: { width: 38, height: 4, borderRadius: 2 },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 },
+  sheetTitle: { fontSize: 17, fontFamily: 'Inter_900Black' },
   sheetSubtitle: { fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: 3 },
   bestScoreBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFBE78',
-    borderRadius: 17,
+    backgroundColor: '#F5A524',
+    borderRadius: 16,
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 6,
   },
   bestScoreText: { color: '#0B1220', fontSize: 18, fontFamily: 'Inter_900Black' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12, marginBottom: 8 },
@@ -1393,10 +1563,9 @@ const styles = StyleSheet.create({
   spotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 13,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    gap: 12,
+    gap: 10,
   },
   spotRowMain: { flex: 1 },
   spotNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -1404,34 +1573,143 @@ const styles = StyleSheet.create({
   sourceChip: { fontSize: 10, fontFamily: 'Inter_700Bold', textTransform: 'uppercase' },
   spotMeta: { fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: 3 },
   speciesChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  speciesChip: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  speciesChip: { borderRadius: 9, paddingHorizontal: 7, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 5 },
   speciesChipPhoto: { width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.12)' },
   speciesChipText: { fontSize: 11, fontFamily: 'Inter_700Bold' },
   rowScoreBox: {
-    minWidth: 60,
-    height: 42,
-    flexDirection: 'row',
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    backgroundColor: '#FFBE78',
-    borderRadius: 21,
-    paddingHorizontal: 10,
+    backgroundColor: 'rgba(4,14,24,0.95)',
+    borderRadius: 20,
+    borderWidth: 2,
   },
-  rowScore: { color: '#0B1220', fontSize: 20, fontFamily: 'Inter_900Black' },
-  detailHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  rowScore: { fontSize: 15, fontFamily: 'Inter_900Black' },
+  detailContent: { paddingBottom: 18 },
+  detailHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   detailTitleWrap: { flex: 1 },
   detailTitle: { fontSize: 21, fontFamily: 'Inter_900Black' },
   detailSubtitle: { fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: 2 },
+  detailSourceBadge: {
+    minWidth: 42,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    backgroundColor: 'rgba(4,14,24,0.72)',
+  },
+  detailSourceText: { fontSize: 16, fontFamily: 'Inter_900Black' },
+  detailHero: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  scoreHeroPanel: {
+    flex: 1.2,
+    borderRadius: 16,
+    backgroundColor: '#10263A',
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#1D3B53',
+  },
+  scoreRing: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#071827',
+  },
+  scoreRingValue: { fontSize: 28, fontFamily: 'Inter_900Black' },
+  scoreRingLabel: { color: '#8EA4B8', fontSize: 10, fontFamily: 'Inter_700Bold', marginTop: -2 },
+  scoreHeroCopy: { flex: 1, minWidth: 0 },
+  scoreHeroTitle: { color: '#F8FBFF', fontSize: 15, fontFamily: 'Inter_900Black' },
+  scoreHeroMeta: { color: '#8EA4B8', fontSize: 11, fontFamily: 'Inter_600SemiBold', marginTop: 4, lineHeight: 15 },
+  weatherHeroPanel: {
+    flex: 0.9,
+    borderRadius: 16,
+    backgroundColor: '#10263A',
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#1D3B53',
+  },
+  weatherHeroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  quickMetaRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  quickMetaPill: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: 13,
+    backgroundColor: '#0B1D2C',
+    borderWidth: 1,
+    borderColor: '#1D3B53',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 6,
+  },
+  quickMetaText: { color: '#D6E6F4', fontSize: 11, fontFamily: 'Inter_800ExtraBold' },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  sectionCount: {
+    color: '#06111D',
+    backgroundColor: '#28E6D2',
+    minWidth: 28,
+    textAlign: 'center',
+    borderRadius: 14,
+    overflow: 'hidden',
+    paddingVertical: 4,
+    fontSize: 12,
+    fontFamily: 'Inter_900Black',
+  },
+  speciesPreviewRail: { gap: 9, paddingBottom: 4 },
+  speciesPreviewCard: {
+    width: 112,
+    borderRadius: 16,
+    backgroundColor: '#0B1D2C',
+    borderWidth: 1,
+    borderColor: '#1D3B53',
+    padding: 10,
+  },
+  speciesPreviewPhotoWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFB35A',
+    marginBottom: 8,
+  },
+  speciesPreviewPhoto: { width: 48, height: 48 },
+  speciesPreviewName: { color: '#F8FBFF', fontSize: 12, fontFamily: 'Inter_900Black' },
+  speciesPreviewScore: { fontSize: 20, fontFamily: 'Inter_900Black', marginTop: 2 },
+  speciesPreviewMeta: { color: '#8EA4B8', fontSize: 10, fontFamily: 'Inter_600SemiBold', marginTop: 2 },
+  subsectionTitle: { color: '#D6E6F4', fontSize: 13, fontFamily: 'Inter_800ExtraBold', marginTop: 12, marginBottom: 8 },
+  hourlyRail: { gap: 8, paddingBottom: 2 },
+  hourCard: {
+    width: 82,
+    borderRadius: 14,
+    backgroundColor: '#0B1D2C',
+    borderWidth: 1,
+    borderColor: '#1D3B53',
+    padding: 10,
+    alignItems: 'center',
+    gap: 5,
+  },
+  hourTime: { color: '#F8FBFF', fontSize: 12, fontFamily: 'Inter_800ExtraBold' },
+  hourTemp: { color: '#F8FBFF', fontSize: 16, fontFamily: 'Inter_900Black' },
+  hourMeta: { color: '#8EA4B8', fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   detailStats: { flexDirection: 'row', gap: 10, marginBottom: 18 },
   scorePanel: { flex: 1, borderRadius: 16, padding: 14 },
   weatherPanel: { flex: 1, borderRadius: 16, padding: 14 },
-  statLabel: { fontSize: 12, fontFamily: 'Inter_700Bold', marginBottom: 3 },
+  statLabel: { color: '#8EA4B8', fontSize: 12, fontFamily: 'Inter_700Bold', marginBottom: 3 },
   detailScore: { color: '#FF9F3F', fontSize: 36, fontFamily: 'Inter_900Black' },
   bestSpecies: { fontSize: 13, fontFamily: 'Inter_700Bold' },
-  weatherTemp: { fontSize: 26, fontFamily: 'Inter_900Black' },
-  weatherMeta: { fontSize: 12, fontFamily: 'Inter_600SemiBold', marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontFamily: 'Inter_800ExtraBold', marginTop: 8, marginBottom: 10 },
+  weatherTemp: { color: '#F8FBFF', fontSize: 26, fontFamily: 'Inter_900Black' },
+  weatherMeta: { color: '#8EA4B8', fontSize: 12, fontFamily: 'Inter_600SemiBold', marginTop: 4 },
+  sectionTitle: { color: '#F8FBFF', fontSize: 16, fontFamily: 'Inter_900Black', marginTop: 8, marginBottom: 10 },
   speciesRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1440,6 +1718,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     marginBottom: 8,
+    borderColor: '#1D3B53',
+    backgroundColor: '#0B1D2C',
   },
   speciesIconWrap: {
     width: 36,
@@ -1450,11 +1730,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFBE78',
     overflow: 'hidden',
   },
+  speciesInitial: { color: '#06111D', fontSize: 15, fontFamily: 'Inter_900Black' },
   speciesPhoto: { width: 36, height: 36 },
   speciesInfo: { flex: 1 },
   speciesName: { fontSize: 15, fontFamily: 'Inter_800ExtraBold' },
   speciesEvidence: { fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: 2 },
-  speciesScore: { color: '#FF9F3F', fontSize: 22, fontFamily: 'Inter_900Black' },
+  speciesScientific: { color: '#5F7890', fontSize: 11, fontFamily: 'Inter_500Medium', marginTop: 2 },
+  speciesScoreBadge: {
+    minWidth: 42,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#071827',
+  },
+  speciesScore: { fontSize: 18, fontFamily: 'Inter_900Black' },
   factorList: { gap: 8, marginBottom: 14 },
   factorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   factorText: { flex: 1, fontSize: 13, fontFamily: 'Inter_600SemiBold', lineHeight: 18 },

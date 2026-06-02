@@ -3,8 +3,6 @@ import OpenAI from "openai";
 
 const router = Router();
 
-const openai = new OpenAI({ apiKey: process.env["OPENAI_API_KEY"] });
-
 const SYSTEM_PROMPT = `Tu es BitePilot Coach, un assistant IA specialise dans la peche de loisir en France.
 
 Regles absolues :
@@ -21,6 +19,11 @@ Regles absolues :
 11. Reponds TOUJOURS en francais.
 12. Ne jamais utiliser d'emojis.
 13. Reste tres concis - 3 a 6 phrases maximum sauf si on te demande plus de details.`;
+
+function createOpenAiClient(): OpenAI | null {
+  const apiKey = process.env["OPENAI_API_KEY"];
+  return apiKey ? new OpenAI({ apiKey }) : null;
+}
 
 function buildContextMessage(profile: unknown, weatherContext: unknown): string {
   const p = profile as Record<string, unknown>;
@@ -59,6 +62,12 @@ router.post("/", async (req, res) => {
       return;
     }
 
+    const openai = createOpenAiClient();
+    if (!openai) {
+      res.status(503).json({ error: "Coach indisponible: OPENAI_API_KEY manquante" });
+      return;
+    }
+
     const contextMessage = buildContextMessage(profile, weatherContext);
 
     const messages: OpenAI.ChatCompletionMessageParam[] = [
@@ -93,6 +102,12 @@ router.post("/trip-plan", async (req, res) => {
       tripRequest: { date: string; durationHours: number; species: string[]; mode: string };
       biteScore: number | null;
     };
+
+    const openai = createOpenAiClient();
+    if (!openai) {
+      res.status(503).json({ error: "Planification indisponible: OPENAI_API_KEY manquante", plans: [] });
+      return;
+    }
 
     const contextMessage = buildContextMessage(profile, weatherContext);
 
@@ -181,6 +196,21 @@ router.post("/scan-fish", async (req, res) => {
       return;
     }
 
+    const openai = createOpenAiClient();
+    if (!openai) {
+      res.status(503).json({
+        species: null,
+        speciesId: null,
+        estimatedLengthCm: null,
+        estimatedWeightKg: null,
+        confidence: "low",
+        description: null,
+        legalNote: null,
+        error: "Scan indisponible: OPENAI_API_KEY manquante",
+      });
+      return;
+    }
+
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [
@@ -220,4 +250,3 @@ router.post("/scan-fish", async (req, res) => {
 });
 
 export default router;
-

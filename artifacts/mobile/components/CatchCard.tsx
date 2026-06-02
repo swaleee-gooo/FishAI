@@ -27,7 +27,7 @@ export function CatchCard({ entry, onDelete }: Props) {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.header}>
-        <View style={[styles.typeBadge, { backgroundColor: isCatch ? colors.scoreHigh + '22' : colors.scoreMedium + '22' }]}>
+        <View style={[styles.typeBadge, { backgroundColor: isCatch ? colors.scoreHigh + '18' : colors.scoreMedium + '18', borderColor: isCatch ? colors.scoreHigh + '44' : colors.scoreMedium + '44' }]}>
           <Feather
             name={isCatch ? 'check-circle' : 'x-circle'}
             size={14}
@@ -119,7 +119,7 @@ function StatChip({ label, icon, colors }: {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 16,
     borderWidth: 1,
     marginBottom: 10,
@@ -135,9 +135,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderRadius: 8,
+    borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    flex: 1,
   },
   typeText: {
     fontSize: 12,
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   },
   speciesName: {
     fontSize: 18,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'Inter_900Black',
   },
   statsRow: {
     flexDirection: 'row',

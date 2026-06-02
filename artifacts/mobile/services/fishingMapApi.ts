@@ -1,4 +1,4 @@
-declare const process: { env?: Record<string, string | undefined> } | undefined;
+import { apiBaseUrl } from './apiBaseUrl';
 
 export interface LatLng {
   lat: number;
@@ -42,20 +42,10 @@ interface FetchBackendWaterCellsParams {
   center: LatLng;
   radiusKm: number;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 }
 
-function envValue(name: string): string | undefined {
-  if (typeof process === 'undefined') return undefined;
-  return process.env?.[name];
-}
-
-function apiBaseUrl(): string {
-  const explicit = envValue('EXPO_PUBLIC_API_BASE_URL');
-  if (explicit) return explicit.replace(/\/+$/, '');
-  const domain = envValue('EXPO_PUBLIC_DOMAIN') ?? 'localhost';
-  const origin = domain.startsWith('http://') || domain.startsWith('https://') ? domain : `https://${domain}`;
-  return `${origin.replace(/\/+$/, '')}/api`;
-}
+const DEFAULT_WATER_CELLS_TIMEOUT_MS = 6500;
 
 function isFiniteLatLng(cell: BackendWaterCell): boolean {
   return Number.isFinite(cell.lat) &&
@@ -76,15 +66,20 @@ function normalizeGeometry(geometry: BackendWaterCell['geometry']): LatLng[] | u
 
 export async function fetchBackendWaterCells(params: FetchBackendWaterCellsParams): Promise<MobileWaterFeature[]> {
   const fetchImpl = params.fetchImpl ?? fetch;
+  const baseUrl = apiBaseUrl();
+  if (!baseUrl) return [];
   const query = new URLSearchParams({
     lat: String(params.center.lat),
     lng: String(params.center.lng),
     radiusKm: String(params.radiusKm),
     limit: '240',
   });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), params.timeoutMs ?? DEFAULT_WATER_CELLS_TIMEOUT_MS);
   try {
-    const response = await fetchImpl(`${apiBaseUrl()}/map/water-cells?${query.toString()}`, {
+    const response = await fetchImpl(`${baseUrl}/map/water-cells?${query.toString()}`, {
       headers: { accept: 'application/json' },
+      signal: controller.signal,
     });
     if (!response.ok) return [];
     const data = await response.json() as { cells?: BackendWaterCell[] };
@@ -103,5 +98,7 @@ export async function fetchBackendWaterCells(params: FetchBackendWaterCellsParam
       }));
   } catch {
     return [];
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
